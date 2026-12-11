@@ -1,0 +1,91 @@
+export const stocks = [
+  {
+    ticker: "CDR",
+    name: "CD PROJEKT",
+    sector: "Gry",
+    price: 186.4,
+    change: 2.31,
+    volume: "48,2 tys.",
+    color: "#ff654f",
+    seed: 42,
+  },
+  {
+    ticker: "PKN",
+    name: "ORLEN",
+    sector: "Energetyka",
+    price: 64.82,
+    change: -0.74,
+    volume: "126,8 tys.",
+    color: "#ffce33",
+    seed: 58,
+  },
+  {
+    ticker: "DNP",
+    name: "DINO POLSKA",
+    sector: "Handel",
+    price: 428.1,
+    change: 1.42,
+    volume: "12,4 tys.",
+    color: "#e84d9a",
+    seed: 34,
+  },
+  {
+    ticker: "ALE",
+    name: "ALLEGRO",
+    sector: "E-commerce",
+    price: 32.76,
+    change: -1.18,
+    volume: "92,6 tys.",
+    color: "#9b77f2",
+    seed: 62,
+  },
+  {
+    ticker: "KGH",
+    name: "KGHM",
+    sector: "Surowce",
+    price: 142.6,
+    change: 3.64,
+    volume: "56,1 tys.",
+    color: "#65a8ff",
+    seed: 29,
+  },
+  {
+    ticker: "PEO",
+    name: "BANK PEKAO",
+    sector: "Bankowość",
+    price: 168.9,
+    change: 0.38,
+    volume: "31,7 tys.",
+    color: "#f25565",
+    seed: 74,
+  },
+  {
+    ticker: "PZU",
+    name: "PZU",
+    sector: "Ubezpieczenia",
+    price: 48.2,
+    change: -0.52,
+    volume: "41,3 tys.",
+    color: "#f5ab45",
+    seed: 47,
+  },
+  {
+    ticker: "LPP",
+    name: "LPP",
+    sector: "Handel",
+    price: 15840,
+    change: 1.06,
+    volume: "1,2 tys.",
+    color: "#72c6a5",
+    seed: 51,
+  },
+];
+export const spark = (seed, n = 44) =>
+  Array.from({ length: n }, (_, i) => ({
+    i,
+    v:
+      seed +
+      Math.sin(i * 0.47 + seed) * seed * 0.012 +
+      Math.cos(i * 0.2 + seed) * seed * 0.006 +
+      i * seed * 0.00013,
+  }));
