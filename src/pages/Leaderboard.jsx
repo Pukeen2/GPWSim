@@ -1,138 +1,132 @@
-import {
-  Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  Bell,
-  BriefcaseBusiness,
-  ChartNoAxesCombined,
-  ChevronDown,
-  ChevronRight,
-  Clock3,
-  Compass,
-  CreditCard,
-  Eye,
-  FileClock,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  TrendingUp,
-  Wallet,
-  X,
-} from "lucide-react";
-import { spark, stocks } from "../data";
-import {
-  Banner,
-  Btn,
-  Chart,
-  Heading,
-  Section,
-  Stat,
-  StockName,
-  fmt,
-  locationHash,
-  pln,
-} from "../components/ui.jsx";
+import { useEffect, useState } from "react";
+import { ChartNoAxesCombined, Wallet } from "lucide-react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { getLeaderboard } from "../services/leaderboardService.js";
+import { Banner, Heading, Section, pln, fmt } from "../components/ui.jsx";
 
 export function Leaderboard() {
+  const { configured, user } = useAuth();
+  const [rows, setRows] = useState([]);
+  const [sort, setSort] = useState("value");
+  const [loading, setLoading] = useState(configured);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!configured || !user) return undefined;
+    let active = true;
+    setLoading(true);
+    getLeaderboard()
+      .then((result) => active && setRows(result))
+      .catch((requestError) => active && setError(requestError.message))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [configured, user]);
+
+  const sortedRows = [...rows].sort((a, b) =>
+    sort === "roi"
+      ? b.roi - a.roi || b.portfolioValue - a.portfolioValue
+      : b.portfolioValue - a.portfolioValue || b.roi - a.roi,
+  );
+
   return (
     <>
       <Heading
         over="SPOŁECZNOŚĆ"
         title="Ranking"
-        desc="Porównaj wyniki inwestycyjne uczestników symulacji."
+        desc="Porównanie wyników z ostatniej zakończonej sesji."
       />
       <Banner
-        title="Ranking demonstracyjny"
-        text="Przykładowe nicki i wyniki. E-maile nie są wyświetlane."
+        title="Wyniki symulacji"
+        text="Ranking zawiera publiczne nicki i wartości portfeli; nie pokazuje adresów e-mail."
       />
       <div className="rank-tabs">
-        <button className="active">
+        <button
+          className={sort === "value" ? "active" : ""}
+          onClick={() => setSort("value")}
+        >
           <Wallet size={16} /> Wartość portfela
         </button>
-        <button>
+        <button
+          className={sort === "roi" ? "active" : ""}
+          onClick={() => setSort("roi")}
+        >
           <ChartNoAxesCombined size={16} /> ROI
         </button>
       </div>
-      <Section title="Najlepsi inwestorzy" cls="markettable">
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>MIEJSCE</th>
-                <th>UCZESTNIK</th>
-                <th>WARTOŚĆ PORTFELA</th>
-                <th>ROI</th>
-                <th>WYNIK</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                [
-                  "01",
-                  "inwestor_krk",
-                  "124 820,50 zł",
-                  "+24,82%",
-                  "+24 820,50 zł",
-                ],
-                [
-                  "02",
-                  "gieldowy_arek",
-                  "119 406,20 zł",
-                  "+19,41%",
-                  "+19 406,20 zł",
-                ],
-                [
-                  "03",
-                  "ola_invest",
-                  "113 241,00 zł",
-                  "+13,24%",
-                  "+13 241,00 zł",
-                ],
-                ["04", "Maciej K.", "108 432,60 zł", "+8,43%", "+8 432,60 zł"],
-                ["05", "byczy_kurs", "105 108,30 zł", "+5,11%", "+5 108,30 zł"],
-                [
-                  "06",
-                  "zielony_portfel",
-                  "102 946,40 zł",
-                  "+2,95%",
-                  "+2 946,40 zł",
-                ],
-                ["07", "kuba_gpw", "98 320,00 zł", "−1,68%", "−1 680,00 zł"],
-              ].map(([n, u, v, r, g], i) => (
-                <tr className={i === 3 ? "selfrow" : ""} key={n}>
-                  <td>{n}</td>
-                  <td>
-                    <b className="leader-avatar">{u[0].toUpperCase()}</b> {u}
-                    {i === 3 && <small> TY</small>}
-                  </td>
-                  <td>{v}</td>
-                  <td className={r[0] === "+" ? "positive" : "negative"}>
-                    {r}
-                  </td>
-                  <td className={g[0] === "+" ? "positive" : "negative"}>
-                    {g}
-                  </td>
+      <Section title="Uczestnicy" cls="markettable">
+        {loading ? (
+          <div className="empty">Ładowanie rankingu…</div>
+        ) : error ? (
+          <div className="empty">
+            <b>Nie udało się pobrać rankingu</b>
+            <span>{error}</span>
+          </div>
+        ) : !configured ? (
+          <div className="empty">
+            <b>Ranking wymaga połączenia z Supabase</b>
+            <span>
+              W trybie demonstracyjnym nie pokazujemy fikcyjnych uczestników.
+            </span>
+          </div>
+        ) : !sortedRows.length ? (
+          <div className="empty">
+            <b>Ranking pojawi się po pierwszej sesji</b>
+            <span>
+              Po ticku każdy portfel otrzyma snapshot i trafi do zestawienia.
+            </span>
+          </div>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>MIEJSCE</th>
+                  <th>UCZESTNIK</th>
+                  <th>WARTOŚĆ PORTFELA</th>
+                  <th>ROI</th>
+                  <th>WYNIK</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="tablefoot">
-          Pozycje 1–7 z 128{" "}
-          <button>
-            Następna <ChevronRight size={14} />
-          </button>
-        </div>
+              </thead>
+              <tbody>
+                {sortedRows.map((row, index) => (
+                  <tr
+                    className={
+                      row.username === user?.user_metadata?.username
+                        ? "selfrow"
+                        : ""
+                    }
+                    key={row.username}
+                  >
+                    <td>{String(index + 1).padStart(2, "0")}</td>
+                    <td>
+                      <b className="leader-avatar">
+                        {row.username[0]?.toUpperCase()}
+                      </b>{" "}
+                      {row.username}
+                      {row.username === user?.user_metadata?.username && (
+                        <small> TY</small>
+                      )}
+                    </td>
+                    <td>{pln(row.portfolioValue)}</td>
+                    <td className={row.roi >= 0 ? "positive" : "negative"}>
+                      {row.roi > 0 ? "+" : ""}
+                      {fmt(row.roi)}%
+                    </td>
+                    <td className={row.result >= 0 ? "positive" : "negative"}>
+                      {row.result > 0 ? "+" : ""}
+                      {pln(row.result)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Section>
       <div className="disclaimer">
-        <ShieldCheck size={15} /> Kapitał początkowy 100 000 zł. Wyniki są
-        przykładowe.
+        Kapitał początkowy każdego konta: 100 000 zł. Wyniki są symulowane.
       </div>
     </>
   );

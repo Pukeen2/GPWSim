@@ -1,31 +1,13 @@
+import { useEffect, useState } from "react";
 import {
-  Activity,
-  ArrowDownRight,
   ArrowUpRight,
-  Bell,
   BriefcaseBusiness,
   ChartNoAxesCombined,
-  ChevronDown,
-  ChevronRight,
   Clock3,
-  Compass,
   CreditCard,
-  Eye,
-  FileClock,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
   Plus,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  TrendingUp,
   Wallet,
-  X,
 } from "lucide-react";
-import { spark, stocks } from "../data";
 import {
   Banner,
   Btn,
@@ -45,58 +27,118 @@ export function Dashboard({
   toggle,
   notify,
   data,
+  rows,
+  portfolio,
+  history,
+  game,
+  configured,
+  loading,
   period,
   setPeriod,
 }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const demo = !configured;
+  const cash = portfolio?.cash ?? (demo ? 42176.8 : null);
+  const value = portfolio?.value ?? (demo ? 108432.6 : null);
+  const positions = portfolio?.positions ?? [];
+  const valueHistory = history?.length ? history : demo ? data : [];
+  const latestSnapshot = history?.at(-1);
+  const previousSnapshot = history?.at(-2);
+  const dailyChange =
+    latestSnapshot && previousSnapshot
+      ? latestSnapshot.v - previousSnapshot.v
+      : null;
+  const changePercent =
+    latestSnapshot && previousSnapshot && previousSnapshot.v
+      ? (dailyChange / previousSnapshot.v) * 100
+      : null;
+  const nextTick = game?.next_tick_at ? Date.parse(game.next_tick_at) : null;
+  const remaining = nextTick
+    ? Math.max(0, Math.ceil((nextTick - now) / 1000))
+    : null;
+  const sessionDate = game?.current_session_date;
+  const watchedRows = rows
+    .filter((stock) => watch.includes(stock.ticker))
+    .slice(0, 4);
+
   return (
     <>
       <Heading
-        over="PONIEDZIAŁEK, 24 MARCA 2025"
-        title="Dzień dobry, Maciej"
-        desc="Oto podsumowanie Twojego portfela i rynku."
+        over={
+          sessionDate
+            ? `SESJA ${game.current_session_index} · ${sessionDate}`
+            : "SYMULACJA INWESTYCYJNA"
+        }
+        title="Przegląd portfela"
+        desc="Stan konta, pozycje i wspólny zegar symulacji."
         actions={
           <>
             <Btn
               quiet
               onClick={() =>
-                notify("Raport będzie dostępny po podłączeniu konta")
+                notify("Raport będzie dostępny w kolejnym etapie.")
               }
             >
-              Pobierz raport ↗
+              Pobierz raport
             </Btn>
-            <Btn onClick={() => go(stocks[0])}>
+            <Btn onClick={() => locationHash("/market")}>
               <Plus size={16} /> Nowe zlecenie
             </Btn>
           </>
         }
       />
-      <Banner />
+      <Banner
+        title={
+          demo
+            ? "Tryb demonstracyjny"
+            : game?.is_active
+              ? "Symulacja aktywna"
+              : "Symulacja oczekuje na start"
+        }
+        text={
+          demo
+            ? "Liczby w tym widoku są przykładowe. Zlecenia nie są księgowane."
+            : `Scenariusz: ${game?.scenario_id || "—"} · dane syntetyczne do nauki`
+        }
+      />
       <div className="stats">
         <Stat
           label="Wartość portfela"
-          value={pln(108432.6)}
-          change="+2,43%"
-          sub="względem poprzedniej sesji"
+          value={value == null ? "—" : pln(value)}
+          change={
+            changePercent == null
+              ? undefined
+              : `${changePercent >= 0 ? "+" : ""}${fmt(changePercent)}%`
+          }
+          sub="gotówka i wycena pozycji"
           Icon={Wallet}
         />
         <Stat
           label="Dostępna gotówka"
-          value={pln(42176.8)}
-          sub="42% kapitału"
+          value={cash == null ? "—" : pln(cash)}
+          sub="saldo po zaksięgowanych transakcjach"
           Icon={CreditCard}
         />
         <Stat
           label="Wartość pozycji"
-          value={pln(66255.8)}
-          change="+1 824,60 zł"
-          sub="wynik niezrealizowany"
+          value={value == null || cash == null ? "—" : pln(value - cash)}
+          sub={`${positions.length} otwartych pozycji`}
           Icon={BriefcaseBusiness}
         />
         <Stat
-          label="Wynik całkowity"
-          value={pln(8432.6)}
-          change="+8,43%"
-          sub="od początku symulacji"
+          label="Wynik od startu"
+          value={
+            value == null
+              ? "—"
+              : pln(value - (portfolio?.initialCash ?? 100000))
+          }
+          change={portfolio ? `${fmt(portfolio.roi)}%` : undefined}
+          sub="wirtualny kapitał początkowy: 100 000 zł"
           Icon={ChartNoAxesCombined}
         />
       </div>
@@ -105,76 +147,76 @@ export function Dashboard({
           <div className="charthead">
             <div>
               <label>WARTOŚĆ PORTFELA</label>
-              <h2>
-                108 432,60 <small>PLN</small>
-              </h2>
+              <h2>{pln(value)}</h2>
               <p className="gain">
-                <b>
-                  <ArrowUpRight size={14} />
-                  +2 576,40 zł (2,43%)
-                </b>{" "}
-                od poprzedniej sesji
+                {dailyChange == null ? (
+                  "Brak zamkniętych sesji do porównania"
+                ) : (
+                  <b>
+                    <ArrowUpRight size={14} /> {dailyChange >= 0 ? "+" : ""}
+                    {pln(dailyChange)} od poprzedniej sesji
+                  </b>
+                )}
               </p>
             </div>
             <div className="period">
-              {["1T", "1M", "3M", "1R", "MAX"].map((x) => (
+              {["1T", "1M", "3M", "1R", "MAX"].map((item) => (
                 <button
-                  key={x}
-                  className={x === period ? "chosen" : ""}
-                  onClick={() => setPeriod(x)}
+                  key={item}
+                  className={item === period ? "chosen" : ""}
+                  onClick={() => setPeriod(item)}
                 >
-                  {x}
+                  {item}
                 </button>
               ))}
             </div>
           </div>
-          <Chart data={data} grid />
-          <div className="chartdates">
-            <span>24 lut</span>
-            <span>03 mar</span>
-            <span>10 mar</span>
-            <span>17 mar</span>
-            <span>24 mar</span>
-          </div>
+          {valueHistory.length ? (
+            <Chart data={valueHistory} grid />
+          ) : (
+            <div className="empty">
+              {loading
+                ? "Ładowanie danych portfela…"
+                : "Wykres pojawi się po zamknięciu pierwszej sesji."}
+            </div>
+          )}
+          {valueHistory.length > 0 && (
+            <div className="chartdates">
+              <span>{valueHistory[0].date || "Początek"}</span>
+              <span>{valueHistory.at(-1).date || "Ostatnia sesja"}</span>
+            </div>
+          )}
         </section>
-        <section className="panel indices">
-          <div className="sectionhead">
+        <Section title="Zegar symulacji" cls="indices">
+          <div className="indexrow">
             <div>
-              <label>GIEŁDA PAPIERÓW WARTOŚCIOWYCH</label>
-              <h2>Rynek dzisiaj</h2>
+              <small>SCENARIUSZ</small>
+              <b>{game?.scenario_id || (demo ? "demo" : "—")}</b>
             </div>
-            <button>•••</button>
           </div>
-          {[
-            ["WIG20", "2 781,46", "+0,84%", true],
-            ["mWIG40", "7 243,81", "−0,21%", false],
-            ["sWIG80", "27 861,20", "+0,32%", true],
-          ].map(([n, v, c, pos]) => (
-            <div className="indexrow" key={n}>
-              <div>
-                <small>{n}</small>
-                <b>{v}</b>
-              </div>
-              <strong className={pos ? "positive" : "negative"}>
-                {c} {pos ? "↗" : "↘"}
-              </strong>
-              <div>
-                <Chart
-                  data={spark(24, 22)}
-                  color={pos ? "#80e5bc" : "#ef7780"}
-                  height={42}
-                  tip={false}
-                />
-              </div>
+          <div className="indexrow">
+            <div>
+              <small>OSTATNIA SESJA</small>
+              <b>{sessionDate || "Jeszcze nie rozpoczęto"}</b>
             </div>
-          ))}
+          </div>
+          <div className="indexrow">
+            <div>
+              <small>STATUS</small>
+              <b>
+                {game?.is_active ? "Aktywna" : demo ? "Podgląd" : "Oczekuje"}
+              </b>
+            </div>
+          </div>
           <div className="indexfoot">
-            Wartości przykładowe{" "}
-            <button onClick={() => go(stocks[0])}>
-              Pełny przegląd <ChevronRight size={13} />
-            </button>
+            <Clock3 size={14} />{" "}
+            {remaining == null
+              ? "Termin kolejnej sesji nie jest ustawiony"
+              : remaining === 0
+                ? "Tick oczekuje na przetworzenie"
+                : `Następny tick za ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}
           </div>
-        </section>
+        </Section>
       </div>
       <div className="lowergrid">
         <Section
@@ -183,36 +225,50 @@ export function Dashboard({
           onClick={() => locationHash("/portfolio")}
           cls="holdings"
         >
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>INSTRUMENT</th>
-                  <th>ILOŚĆ</th>
-                  <th>ŚR. CENA</th>
-                  <th>WARTOŚĆ</th>
-                  <th>WYNIK</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ["CDR", 20, 174.2, 186.4, stocks[0]],
-                  ["DNP", 8, 409.8, 428.1, stocks[2]],
-                  ["KGH", 50, 133.1, 142.6, stocks[4]],
-                ].map(([t, q, a, p, s]) => (
-                  <tr key={t} onClick={() => go(s)}>
-                    <td>
-                      <StockName s={s} />
-                    </td>
-                    <td>{q}</td>
-                    <td>{fmt(a)} zł</td>
-                    <td>{pln(q * p)}</td>
-                    <td className="positive">+{pln((p - a) * q)}</td>
+          {positions.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>INSTRUMENT</th>
+                    <th>ILOŚĆ</th>
+                    <th>ŚR. CENA</th>
+                    <th>WARTOŚĆ</th>
+                    <th>WYNIK</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {positions.slice(0, 5).map((position) => (
+                    <tr key={position.id}>
+                      <td>
+                        <StockName
+                          s={{
+                            ticker: position.instruments.ticker,
+                            name: position.instruments.name,
+                            color: "#526b5f",
+                          }}
+                        />
+                      </td>
+                      <td>{position.quantity}</td>
+                      <td>{pln(Number(position.avg_price))}</td>
+                      <td>{pln(position.marketValue)}</td>
+                      <td
+                        className={
+                          position.unrealized >= 0 ? "positive" : "negative"
+                        }
+                      >
+                        {pln(position.unrealized)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="empty">
+              {loading ? "Ładowanie portfela…" : "Brak otwartych pozycji."}
+            </div>
+          )}
         </Section>
         <Section
           title="Obserwowane"
@@ -220,38 +276,46 @@ export function Dashboard({
           onClick={() => locationHash("/watchlist")}
           cls="watched"
         >
-          {stocks
-            .filter((s) => watch.includes(s.ticker))
-            .slice(0, 3)
-            .map((s) => (
-              <div className="watchrow" key={s.ticker} onClick={() => go(s)}>
-                <StockName s={s} />
-                <div>
-                  <b>{pln(s.price)}</b>
-                  <small className={s.change >= 0 ? "positive" : "negative"}>
-                    {s.change > 0 ? "+" : ""}
-                    {fmt(s.change)}%
-                  </small>
-                </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggle(s.ticker);
-                  }}
-                >
-                  <Star size={15} fill="currentColor" />
-                </button>
+          {watchedRows.map((stock) => (
+            <div
+              className="watchrow"
+              key={stock.ticker}
+              onClick={() => go(stock)}
+            >
+              <StockName s={stock} />
+              <div>
+                <b>{stock.price == null ? "—" : pln(stock.price)}</b>
+                <small className={stock.change >= 0 ? "positive" : "negative"}>
+                  {stock.change == null
+                    ? "—"
+                    : `${stock.change > 0 ? "+" : ""}${fmt(stock.change)}%`}
+                </small>
               </div>
-            ))}
+              <button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggle(stock.ticker);
+                }}
+              >
+                Usuń
+              </button>
+            </div>
+          ))}
+          {!watchedRows.length && (
+            <div className="empty">Nie obserwujesz jeszcze żadnej spółki.</div>
+          )}
         </Section>
       </div>
       <div className="note">
         <Clock3 size={15} />
         <span>
-          <b>Sesja 248</b> · Poniedziałek, 24 marca 2025 · Dane symulacyjne
+          <b>{game?.current_session_index ?? 0}</b> zakończonych sesji · dane
+          demonstracyjne
         </span>
         <span>
-          Następna sesja za <b>04:32</b>
+          {game?.is_active
+            ? "Zegar jest wspólny dla uczestników"
+            : "Scenariusz nie jest aktywny"}
         </span>
       </div>
     </>

@@ -2,21 +2,29 @@ import { supabase } from "./supabase.js";
 
 export async function getPortfolio(userId) {
   if (!supabase) throw new Error("Supabase nie jest skonfigurowane.");
-  const [portfolioResult, positionsResult] = await Promise.all([
-    supabase
-      .from("portfolios")
-      .select("cash,initial_cash")
-      .eq("user_id", userId)
-      .single(),
-    supabase
-      .from("positions")
-      .select(
-        "id,instrument_id,quantity,avg_price,stop_loss,take_profit,instruments!inner(ticker,name)",
-      )
-      .eq("user_id", userId),
-  ]);
+  const [portfolioResult, positionsResult, reservationsResult] =
+    await Promise.all([
+      supabase
+        .from("portfolios")
+        .select("cash,initial_cash")
+        .eq("user_id", userId)
+        .single(),
+      supabase
+        .from("positions")
+        .select(
+          "id,instrument_id,quantity,avg_price,stop_loss,take_profit,instruments!inner(ticker,name)",
+        )
+        .eq("user_id", userId),
+      supabase
+        .from("orders")
+        .select("reserved_amount")
+        .eq("user_id", userId)
+        .eq("side", "buy")
+        .eq("status", "pending"),
+    ]);
   if (portfolioResult.error) throw portfolioResult.error;
   if (positionsResult.error) throw positionsResult.error;
+  if (reservationsResult.error) throw reservationsResult.error;
 
   const positions = positionsResult.data || [];
   const ids = positions.map((position) => position.instrument_id);
@@ -48,9 +56,14 @@ export async function getPortfolio(userId) {
     };
   });
   const cash = Number(portfolioResult.data.cash);
+  const reservedCash = (reservationsResult.data || []).reduce(
+    (total, order) => total + Number(order.reserved_amount || 0),
+    0,
+  );
   const value = cash + rows.reduce((total, row) => total + row.marketValue, 0);
   return {
     cash,
+    availableCash: Math.max(0, cash - reservedCash),
     initialCash: Number(portfolioResult.data.initial_cash),
     value,
     roi:
@@ -59,4 +72,20 @@ export async function getPortfolio(userId) {
       100,
     positions: rows,
   };
+}
+
+export async function getPortfolioHistory(userId) {
+  if (!supabase) throw new Error("Supabase nie jest skonfigurowane.");
+  const { data, error } = await supabase
+    .from("portfolio_snapshots")
+    .select("session_index,session_date,equity,roi")
+    .eq("user_id", userId)
+    .order("session_index", { ascending: true });
+  if (error) throw error;
+  return (data || []).map((snapshot) => ({
+    i: snapshot.session_index,
+    v: Number(snapshot.equity),
+    roi: Number(snapshot.roi),
+    date: snapshot.session_date,
+  }));
 }

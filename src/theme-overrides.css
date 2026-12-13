@@ -1,0 +1,125 @@
+/* Light terminal palette: fixes controls that inherited the dark prototype. */
+.header-balances {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-right: 4px;
+}
+
+.header-balances > div {
+  display: grid;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.header-balances small {
+  color: #647078;
+  font-size: 9px;
+}
+
+.header-account .header-balances b {
+  width: auto;
+  height: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: #20282d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.instrument-summary {
+  background: #fff;
+  border-color: #d7dcdf;
+  color: #20262c;
+}
+
+.instrument-summary small,
+.instrument-summary p span {
+  color: #5c6870;
+}
+
+.instrument-summary > div:last-child b {
+  color: #283238;
+}
+
+.modal {
+  color: #20262c;
+}
+
+.modalhead label,
+.modal > label {
+  color: #536068;
+}
+
+.modalhead > button {
+  color: #4e5b62;
+}
+
+.qty {
+  background: #fff;
+}
+
+.qty input {
+  color: #20292e;
+}
+
+.qty input::placeholder,
+.modal > input::placeholder {
+  color: #68747b;
+  opacity: 1;
+}
+
+.modal .estimate {
+  color: #56626a;
+  border-color: #d9dfe2;
+}
+
+.modal .estimate b {
+  color: #20292e;
+}
+
+.modalstock > b {
+  color: #20292e;
+}
+
+.modalinfo {
+  color: #46535a;
+}
+
+.fine {
+  color: #56636a;
+}
+
+@media (max-width: 760px) {
+  .header-account {
+    gap: 9px;
+  }
+
+  .header-balances {
+    gap: 10px;
+    margin-right: 0;
+  }
+
+  .header-balances small {
+    font-size: 8px;
+  }
+
+  .header-account .header-balances b {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 440px) {
+  .header-balances {
+    gap: 8px;
+  }
+
+  .header-balances small {
+    font-size: 7px;
+  }
+
+  .header-account .header-balances b {
+    font-size: 9px;
+  }
+}

@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Activity, ChevronRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { supabase } from "../services/supabase.js";
+import { pln } from "../utils/format.js";
 
 const links = [
   ["/dashboard", "Przegląd"],
@@ -12,7 +13,7 @@ const links = [
   ["/leaderboard", "Ranking"],
 ];
 
-export default function AppLayout({ children, toast, modal }) {
+export default function AppLayout({ children, toast, modal, portfolio }) {
   const { pathname } = useLocation();
   const { user, configured } = useAuth();
   const current =
@@ -40,6 +41,16 @@ export default function AppLayout({ children, toast, modal }) {
           ))}
         </nav>
         <div className="header-account">
+          <div className="header-balances" aria-label="Saldo konta">
+            <div>
+              <small>Wartość konta</small>
+              <b>{portfolio ? pln(portfolio.value) : "—"}</b>
+            </div>
+            <div>
+              <small>Wolne środki</small>
+              <b>{portfolio ? pln(portfolio.availableCash) : "—"}</b>
+            </div>
+          </div>
           {configured && user ? (
             <button type="button" onClick={() => supabase.auth.signOut()}>
               Wyloguj

@@ -6,6 +6,10 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 import { getMarketSnapshot } from "./services/marketService.js";
 import {
+  getPortfolio,
+  getPortfolioHistory,
+} from "./services/portfolioService.js";
+import {
   getWatchlist,
   saveWatchlistItem,
 } from "./services/watchlistService.js";
@@ -48,6 +52,8 @@ export default function App() {
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketError, setMarketError] = useState("");
   const [gameState, setGameState] = useState(null);
+  const [portfolio, setPortfolio] = useState(null);
+  const [portfolioHistory, setPortfolioHistory] = useState([]);
   const { configured, user } = useAuth();
   const navigate = useNavigate();
 
@@ -55,23 +61,68 @@ export default function App() {
     if (!configured || !user) return;
 
     let active = true;
-    setMarketLoading(true);
-    Promise.all([getMarketSnapshot(), getWatchlist(user.id)])
-      .then(([{ rows, game }, savedWatchlist]) => {
-        if (!active) return;
-        setDatabaseRows(rows);
-        setGameState(game);
-        setWatch(savedWatchlist.map((item) => item.ticker));
-        setMarketError("");
-      })
-      .catch((error) => {
-        if (active)
-          setMarketError(error.message || "Nie udało się pobrać rynku.");
-      })
-      .finally(() => active && setMarketLoading(false));
+    let pending = false;
+    setWatch([]);
+    async function refresh() {
+      if (pending) return;
+      pending = true;
+      setMarketLoading(true);
+      const results = await Promise.allSettled([
+        getMarketSnapshot(),
+        getWatchlist(user.id),
+        getPortfolio(user.id),
+        getPortfolioHistory(user.id),
+      ]);
+      if (active) {
+        const [marketResult, watchResult, portfolioResult, historyResult] =
+          results;
+        if (marketResult.status === "fulfilled") {
+          setDatabaseRows(marketResult.value.rows);
+          setGameState(marketResult.value.game);
+          setMarketError("");
+        } else {
+          setDatabaseRows([]);
+          setMarketError(
+            marketResult.reason?.message || "Nie udało się pobrać rynku.",
+          );
+          console.error("Nie udało się pobrać rynku:", marketResult.reason);
+        }
+        if (watchResult.status === "fulfilled") {
+          setWatch(watchResult.value.map((item) => item.ticker));
+        } else {
+          console.error(
+            "Nie udało się pobrać listy obserwowanych:",
+            watchResult.reason,
+          );
+        }
+        if (portfolioResult.status === "fulfilled") {
+          setPortfolio(portfolioResult.value);
+        } else {
+          setPortfolio(null);
+          console.error(
+            "Nie udało się pobrać portfolio:",
+            portfolioResult.reason,
+          );
+        }
+        if (historyResult.status === "fulfilled") {
+          setPortfolioHistory(historyResult.value);
+        } else {
+          setPortfolioHistory([]);
+          console.error(
+            "Nie udało się pobrać historii portfela:",
+            historyResult.reason,
+          );
+        }
+      }
+      pending = false;
+      if (active) setMarketLoading(false);
+    }
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
 
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [configured, user]);
   const notify = (message) => {
@@ -105,12 +156,12 @@ export default function App() {
   };
   const filtered = useMemo(
     () =>
-      (databaseRows ?? stocks).filter((stock) =>
+      (configured ? (databaseRows ?? []) : stocks).filter((stock) =>
         (stock.ticker + " " + stock.name)
           .toLowerCase()
           .includes(query.toLowerCase()),
       ),
-    [databaseRows, query],
+    [configured, databaseRows, query],
   );
   const chartData = spark(31200, 60).map((point, index) => ({
     ...point,
@@ -126,6 +177,7 @@ export default function App() {
             <ProtectedRoute>
               <AppLayout
                 toast={toast}
+                portfolio={portfolio}
                 modal={
                   modal && (
                     <OrderModal
@@ -149,6 +201,12 @@ export default function App() {
                 toggle={toggle}
                 notify={notify}
                 data={chartData}
+                rows={configured ? (databaseRows ?? []) : stocks}
+                portfolio={portfolio}
+                history={portfolioHistory}
+                game={gameState}
+                configured={configured}
+                loading={marketLoading}
                 period={period}
                 setPeriod={setPeriod}
               />
@@ -189,8 +247,8 @@ export default function App() {
             path="/watchlist"
             element={
               <Watchlist
-                rows={(databaseRows ?? stocks).filter((stock) =>
-                  watch.includes(stock.ticker),
+                rows={(configured ? (databaseRows ?? []) : stocks).filter(
+                  (stock) => watch.includes(stock.ticker),
                 )}
                 toggle={toggle}
                 go={openStock}

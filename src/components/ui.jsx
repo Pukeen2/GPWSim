@@ -14,14 +14,8 @@ import {
   XAxis,
 } from "recharts";
 import { spark } from "../data";
-export const pln = (n) =>
-    new Intl.NumberFormat("pl-PL", {
-      style: "currency",
-      currency: "PLN",
-      maximumFractionDigits: 2,
-    }).format(n),
-  fmt = (n) =>
-    new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(n);
+import { fmt, pln } from "../utils/format.js";
+export { fmt, pln };
 export function Chart({
   data,
   color = "#80e5bc",

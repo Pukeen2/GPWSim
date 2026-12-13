@@ -20,7 +20,8 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const isExitOrder = ["Limit Sell", "Stop Loss", "Take Profit"].includes(type);
-  const effectiveSide = isExitOrder ? "sell" : side;
+  const effectiveSide =
+    type === "Limit Buy" ? "buy" : isExitOrder ? "sell" : side;
   const numericQuantity = Number(quantity);
   const orderPrice = Number(price);
 
