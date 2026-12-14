@@ -1,10 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { spark, stocks } from "./data";
+import { spark, cryptos } from "./data";
 import AppLayout from "./layout/AppLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
-import { getMarketSnapshot } from "./services/marketService.js";
+import {
+  getMarketSnapshot,
+  syncCoinGeckoMarket,
+} from "./services/marketService.js";
 import {
   getPortfolio,
   getPortfolioHistory,
@@ -42,15 +45,17 @@ const Profile = lazy(() =>
 );
 
 export default function App() {
-  const [watch, setWatch] = useState(["CDR", "DNP", "KGH"]);
+  const [watch, setWatch] = useState(["BTC", "ETH", "SOL"]);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(stocks[0]);
+  const [selected, setSelected] = useState(cryptos[0]);
   const [modal, setModal] = useState(false);
   const [toast, setToast] = useState("");
   const [period, setPeriod] = useState("1M");
   const [databaseRows, setDatabaseRows] = useState(null);
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketError, setMarketError] = useState("");
+  const [marketRefresh, setMarketRefresh] = useState(0);
+  const [marketSyncing, setMarketSyncing] = useState(false);
   const [gameState, setGameState] = useState(null);
   const [portfolio, setPortfolio] = useState(null);
   const [portfolioHistory, setPortfolioHistory] = useState([]);
@@ -124,10 +129,22 @@ export default function App() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [configured, user]);
+  }, [configured, user, marketRefresh]);
   const notify = (message) => {
     setToast(message);
     setTimeout(() => setToast(""), 2600);
+  };
+  const syncMarket = async () => {
+    setMarketSyncing(true);
+    try {
+      const result = await syncCoinGeckoMarket();
+      setMarketRefresh((value) => value + 1);
+      notify(`Zapisano ${result.syncedCandles} świec CoinGecko.`);
+    } catch (error) {
+      notify(error.message || "Synchronizacja rynku nie powiodła się.");
+    } finally {
+      setMarketSyncing(false);
+    }
   };
   const toggle = async (ticker) => {
     const removing = watch.includes(ticker);
@@ -148,16 +165,16 @@ export default function App() {
       removing ? items.filter((item) => item !== ticker) : [...items, ticker],
     );
   };
-  const openStock = (stock) => {
+  const openCrypto = (crypto) => {
     setSelected(
-      databaseRows?.find((item) => item.ticker === stock.ticker) || stock,
+      databaseRows?.find((item) => item.ticker === crypto.ticker) || crypto,
     );
-    navigate("/market/" + stock.ticker.toLowerCase());
+    navigate("/market/" + crypto.ticker.toLowerCase());
   };
   const filtered = useMemo(
     () =>
-      (configured ? (databaseRows ?? []) : stocks).filter((stock) =>
-        (stock.ticker + " " + stock.name)
+      (configured ? (databaseRows ?? []) : cryptos).filter((crypto) =>
+        (crypto.ticker + " " + crypto.name)
           .toLowerCase()
           .includes(query.toLowerCase()),
       ),
@@ -178,10 +195,11 @@ export default function App() {
               <AppLayout
                 toast={toast}
                 portfolio={portfolio}
+                game={gameState}
                 modal={
                   modal && (
                     <OrderModal
-                      stock={selected}
+                      crypto={selected}
                       close={() => setModal(false)}
                       notify={notify}
                     />
@@ -196,12 +214,12 @@ export default function App() {
             path="/dashboard"
             element={
               <Dashboard
-                go={openStock}
+                go={openCrypto}
                 watch={watch}
                 toggle={toggle}
                 notify={notify}
                 data={chartData}
-                rows={configured ? (databaseRows ?? []) : stocks}
+                rows={configured ? (databaseRows ?? []) : cryptos}
                 portfolio={portfolio}
                 history={portfolioHistory}
                 game={gameState}
@@ -223,10 +241,11 @@ export default function App() {
                 sessionDate={gameState?.current_session_date}
                 query={query}
                 setQuery={setQuery}
-                go={openStock}
+                go={openCrypto}
                 watch={watch}
                 toggle={toggle}
-                order={() => setModal(true)}
+                onSync={syncMarket}
+                syncing={marketSyncing}
               />
             }
           />
@@ -234,7 +253,9 @@ export default function App() {
             path="/market/:ticker"
             element={
               <Instrument
-                stock={selected}
+                rows={configured ? (databaseRows ?? []) : cryptos}
+                crypto={selected}
+                onSelect={setSelected}
                 watch={watch}
                 toggle={toggle}
                 order={() => setModal(true)}
@@ -247,11 +268,12 @@ export default function App() {
             path="/watchlist"
             element={
               <Watchlist
-                rows={(configured ? (databaseRows ?? []) : stocks).filter(
-                  (stock) => watch.includes(stock.ticker),
+                rows={(configured ? (databaseRows ?? []) : cryptos).filter(
+                  (crypto) => watch.includes(crypto.ticker),
                 )}
+                connected={configured}
                 toggle={toggle}
-                go={openStock}
+                go={openCrypto}
               />
             }
           />

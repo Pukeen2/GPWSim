@@ -1,0 +1,2 @@
+[functions.coingecko-sync]
+verify_jwt = true

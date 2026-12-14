@@ -1,5 +1,22 @@
 import { supabase } from "./supabase.js";
 
+export async function captureLoginSnapshot() {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("capture_login_snapshot");
+  if (error) throw error;
+  return Array.isArray(data) ? data[0] : data;
+}
+
+export async function savePositionTargets(instrumentId, stopLoss, takeProfit) {
+  if (!supabase) throw new Error("Supabase nie jest skonfigurowane.");
+  const { error } = await supabase.rpc("set_position_targets", {
+    p_instrument: instrumentId,
+    p_stop_loss: stopLoss,
+    p_take_profit: takeProfit,
+  });
+  if (error) throw error;
+}
+
 export async function getPortfolio(userId) {
   if (!supabase) throw new Error("Supabase nie jest skonfigurowane.");
   const [portfolioResult, positionsResult, reservationsResult] =

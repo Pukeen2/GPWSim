@@ -1,4 +1,4 @@
--- GPW Simulator v0.1. Market fixtures and values in the demo UI are synthetic.
+-- Crypto Simulator v0.1. Market fixtures and values in the demo UI are synthetic.
 create extension if not exists pgcrypto;
 
 create table if not exists public.profiles (
@@ -12,7 +12,7 @@ create table if not exists public.portfolios (
 );
 create table if not exists public.instruments (
   id uuid primary key default gen_random_uuid(), ticker text not null unique, name text not null,
-  type text not null check (type in ('stock','index')), exchange text not null default 'GPW', currency text not null default 'PLN',
+  type text not null check (type in ('crypto','index')), exchange text not null default 'CRYPTO', currency text not null default 'PLN',
   tradable boolean not null default false, active boolean not null default true
 );
 create table if not exists public.market_candles (
@@ -28,13 +28,13 @@ create table if not exists public.game_state (
 insert into public.game_state(id) values(true) on conflict do nothing;
 create table if not exists public.positions (
   id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete restrict,
-  instrument_id uuid not null references public.instruments(id), quantity integer not null check(quantity>0), avg_price numeric(18,4) not null check(avg_price>0),
+  instrument_id uuid not null references public.instruments(id), quantity numeric(24,8) not null check(quantity>0), avg_price numeric(18,4) not null check(avg_price>0),
   stop_loss numeric(18,4), take_profit numeric(18,4), unique(user_id,instrument_id)
 );
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete restrict,
   instrument_id uuid not null references public.instruments(id), side text not null check(side in ('buy','sell')),
-  order_type text not null check(order_type in ('market','limit','stop_loss','take_profit')), quantity integer not null check(quantity>0),
+  order_type text not null check(order_type in ('market','limit','stop_loss','take_profit')), quantity numeric(24,8) not null check(quantity>0),
   limit_price numeric(18,4), status text not null default 'pending' check(status in ('pending','filled','cancelled','rejected','expired')),
   submitted_session_index integer not null, created_at timestamptz not null default now(), executed_at timestamptz, reject_reason text,
   check ((order_type='market' and limit_price is null) or (order_type<>'market' and limit_price>0))
@@ -42,7 +42,7 @@ create table if not exists public.orders (
 create table if not exists public.trades (
   id uuid primary key default gen_random_uuid(), order_id uuid not null unique references public.orders(id),
   user_id uuid not null references auth.users(id), instrument_id uuid not null references public.instruments(id), side text not null,
-  quantity integer not null check(quantity>0), execution_price numeric(18,4) not null check(execution_price>0), session_date date not null, created_at timestamptz not null default now()
+  quantity numeric(24,8) not null check(quantity>0), execution_price numeric(18,4) not null check(execution_price>0), session_date date not null, created_at timestamptz not null default now()
 );
 create table if not exists public.watchlist (
   id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
@@ -98,16 +98,16 @@ create policy "users read own login snapshots" on public.login_snapshots for sel
 revoke insert,update,delete on public.portfolios,public.positions,public.orders,public.trades,public.market_candles,public.game_state from anon,authenticated;
 revoke all on function public.on_signup() from public,anon,authenticated;
 
-create or replace function public.place_order(p_instrument uuid,p_side text,p_type text,p_quantity integer,p_price numeric default null)
+create or replace function public.place_order(p_instrument uuid,p_side text,p_type text,p_quantity numeric,p_price numeric default null)
 returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
-declare u uuid:=auth.uid(); st public.game_state%rowtype; i public.instruments%rowtype; pf public.portfolios%rowtype; held integer; reserved integer; reserved_cash numeric; est numeric; order_id uuid;
+declare u uuid:=auth.uid(); st public.game_state%rowtype; i public.instruments%rowtype; pf public.portfolios%rowtype; held numeric; reserved numeric; reserved_cash numeric; est numeric; order_id uuid;
 begin
  if u is null then raise exception 'Zaloguj się, aby złożyć zlecenie'; end if;
- if p_quantity is null or p_quantity<=0 then raise exception 'Liczba akcji musi być dodatnią liczbą całkowitą'; end if;
+ if p_quantity is null or p_quantity<=0 or p_quantity<>round(p_quantity,8) then raise exception 'Ilość musi być dodatnia i mieć maksymalnie 8 miejsc po przecinku'; end if;
  if p_side not in ('buy','sell') or p_type not in ('market','limit','stop_loss','take_profit') then raise exception 'Nieprawidłowy typ zlecenia'; end if;
  select * into st from public.game_state where id=true;
  if not st.is_active then raise exception 'Symulacja jest nieaktywna'; end if;
- select * into i from public.instruments where id=p_instrument and active and tradable and type='stock';
+ select * into i from public.instruments where id=p_instrument and active and tradable and type='crypto';
  if not found then raise exception 'Instrument nie jest dostępny do handlu'; end if;
  if (p_type='market' and p_price is not null) or (p_type<>'market' and (p_price is null or p_price<=0)) then raise exception 'Nieprawidłowa cena zlecenia'; end if;
  select * into pf from public.portfolios where user_id=u for update;
@@ -120,14 +120,14 @@ begin
  else
    select coalesce(sum(quantity),0) into held from public.positions where user_id=u and instrument_id=p_instrument;
    select coalesce(sum(quantity),0) into reserved from public.orders where user_id=u and instrument_id=p_instrument and side='sell' and status='pending';
-   if held-reserved<p_quantity then raise exception 'Niewystarczająca liczba dostępnych akcji'; end if;
+   if held-reserved<p_quantity then raise exception 'Niewystarczająca liczba dostępnych kryptowalut'; end if;
  end if;
  insert into public.orders(user_id,instrument_id,side,order_type,quantity,limit_price,submitted_session_index)
  values(u,p_instrument,p_side,p_type,p_quantity,p_price,st.current_session_index) returning id into order_id;
  return order_id;
 end $$;
-revoke all on function public.place_order(uuid,text,text,integer,numeric) from public,anon;
-grant execute on function public.place_order(uuid,text,text,integer,numeric) to authenticated;
+revoke all on function public.place_order(uuid,text,text,numeric,numeric) from public,anon;
+grant execute on function public.place_order(uuid,text,text,numeric,numeric) to authenticated;
 
 create or replace function public.cancel_order(p_order uuid) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin

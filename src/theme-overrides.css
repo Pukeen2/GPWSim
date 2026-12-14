@@ -1,4 +1,289 @@
 /* Light terminal palette: fixes controls that inherited the dark prototype. */
+:root {
+  color: #263238;
+  background: #f3f5f6;
+  --bg: #f3f5f6;
+  --panel: #ffffff;
+  --panel2: #f7f8f8;
+  --border: #d9dfe2;
+  --muted: #647078;
+  --mint: #176e4e;
+  --red: #b63a40;
+  --purple: #6e5bb5;
+}
+
+body,
+.app,
+.main {
+  background: #f3f5f6;
+  color: #263238;
+}
+
+.sidebar,
+.topbar,
+.account,
+.simcard,
+.panel,
+.stat,
+.toolbar > div,
+.toolbar > button,
+.rank-tabs button,
+.note,
+.instrument-summary,
+.ticket,
+.watchcard,
+.modal {
+  background: #fff;
+  border-color: #d9dfe2;
+  color: #263238;
+}
+
+.sidebar {
+  border-right-color: #d9dfe2;
+}
+
+.brand b,
+.crumb b,
+.heading h1,
+.statvalue,
+.charthead h2,
+.sectionhead h2,
+.indexrow b,
+.crypto-name b,
+.watchcard h2,
+.modalhead h2,
+.modalcrypto > b,
+.estimate b,
+.profilegrid .setting {
+  color: #20292e;
+}
+
+.brand small,
+.navlabel,
+.account small,
+.user small,
+.crumb,
+.market-open,
+.heading p,
+.stathead,
+.statfoot small,
+.charthead label,
+.chartdates,
+.sectionhead label,
+.indexrow small,
+.indexfoot,
+.crypto-name small,
+.watchcard > p span,
+.watchbottom small,
+.note,
+footer,
+.disclaimer,
+.about p {
+  color: #637078;
+}
+
+.topbar,
+.account,
+.user,
+.sectionhead,
+th,
+td,
+.indexrow,
+.watchrow,
+.watchbottom,
+.tabs,
+.setting,
+.modalcrypto,
+.modal .estimate {
+  border-color: #dfe4e6;
+}
+
+.navitem,
+.mini-watch,
+.user,
+.topright button,
+.watch-label button,
+.watchbottom button,
+.back,
+.sectionhead > button,
+.simcard button {
+  color: #58666d;
+}
+
+.navitem:hover,
+.navitem.active {
+  background: #e8f1ec;
+  color: #176e4e;
+}
+
+.simcard {
+  background: #f6f9f7;
+}
+
+.simcard > b,
+.simcard p,
+.simcard button,
+.navitem i {
+  color: #43564c;
+}
+
+.navitem i {
+  background: #e8ecea;
+}
+
+.banner {
+  background: #f8faf9;
+  border-color: #d9e3dd;
+}
+
+.banner small,
+.banner b,
+.banner > button {
+  color: #43564c;
+}
+
+.banner > span {
+  background: #e5efe9;
+  color: #176e4e;
+}
+
+.stat,
+.panel {
+  box-shadow: 0 1px 2px #1f303008;
+}
+
+.period {
+  border-color: #d9dfe2;
+}
+
+.period button,
+.tabs button {
+  color: #647078;
+}
+
+.period .chosen,
+.tabs button.active {
+  background: #e8ecee;
+  color: #20292e;
+}
+
+.indexrow,
+.watchrow,
+tbody tr:hover {
+  background: #fff;
+}
+
+th {
+  color: #66737a;
+}
+
+td {
+  color: #303a40;
+}
+
+tbody tr:hover {
+  background: #f5f7f7;
+}
+
+.toolbar input,
+.toolbar input::placeholder {
+  color: #526168;
+}
+
+.toolbar > div,
+.toolbar > button,
+.rank-tabs button {
+  background: #fff;
+  color: #526168;
+}
+
+.pup {
+  color: #176d4c;
+  background: #e6f2ec;
+}
+
+.pdown {
+  color: #ae3d43;
+  background: #f8e9e9;
+}
+
+.switch {
+  background: #f1f3f4;
+  border-color: #d7dcdf;
+}
+
+.switch button {
+  color: #59666d;
+}
+
+.switch .buy {
+  background: #e0eee7;
+  color: #176b4a;
+}
+
+.switch .sell {
+  background: #f7e7e8;
+  color: #ad363b;
+}
+
+.modalinfo {
+  background: #f4f6f6;
+  color: #56626a;
+}
+
+.modalinfo svg {
+  color: #6e5bb5;
+}
+
+.status {
+  color: #725b18;
+  background: #f4efd9;
+}
+
+.watchbottom button,
+.back,
+.sectionhead > button {
+  color: #176e4e;
+}
+
+.rank-tabs button.active {
+  border-color: #a8c9b8;
+  color: #176e4e;
+  background: #edf5f0;
+}
+
+.empty,
+.empty b {
+  color: #59666d;
+}
+
+.target-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.target-controls input {
+  width: 100px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid #cdd3d7;
+  border-radius: 2px;
+  background: #fff;
+  color: #263138;
+  font-size: 10px;
+}
+
+.target-controls .btn {
+  height: 30px;
+  border-radius: 2px;
+}
+
+.target-controls .btn:not(.primary) {
+  border: 1px solid #cdd3d7;
+  background: #fff;
+  color: #354149;
+}
 .header-balances {
   display: flex;
   align-items: center;
@@ -79,7 +364,7 @@
   color: #20292e;
 }
 
-.modalstock > b {
+.modalcrypto > b {
   color: #20292e;
 }
 
@@ -89,6 +374,77 @@
 
 .fine {
   color: #56636a;
+}
+
+.profilegrid .setting-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #176e4e;
+}
+
+.profilegrid .setting-toggle {
+  cursor: pointer;
+}
+
+.profilegrid .setting small,
+.profile-note,
+.profile-error {
+  color: #56636a;
+}
+
+.profile-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.profile-error {
+  font-size: 11px;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.order-quote {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 0;
+  color: #56636a;
+  font-size: 11px;
+}
+
+.order-quote b {
+  color: #20292e;
+}
+
+.market-sort {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid #cdd3d7;
+  background: #fff;
+  color: #4f5b62;
+  font-size: 10px;
+}
+
+.market-sort select {
+  border: 0;
+  background: #fff;
+  color: #20292e;
+  font: inherit;
+}
+
+.market-open.is-paused i {
+  background: #9a6b16;
+}
+
+.market-open.is-demo i {
+  background: #69747c;
 }
 
 @media (max-width: 760px) {
@@ -121,5 +477,20 @@
 
   .header-account .header-balances b {
     font-size: 9px;
+  }
+}
+
+.disclaimer a {
+  color: #176e4e;
+  font-weight: 600;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }

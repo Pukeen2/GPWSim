@@ -92,11 +92,7 @@ export function Leaderboard() {
               <tbody>
                 {sortedRows.map((row, index) => (
                   <tr
-                    className={
-                      row.username === user?.user_metadata?.username
-                        ? "selfrow"
-                        : ""
-                    }
+                    className={row.isSelf ? "selfrow" : ""}
                     key={row.username}
                   >
                     <td>{String(index + 1).padStart(2, "0")}</td>
@@ -105,9 +101,7 @@ export function Leaderboard() {
                         {row.username[0]?.toUpperCase()}
                       </b>{" "}
                       {row.username}
-                      {row.username === user?.user_metadata?.username && (
-                        <small> TY</small>
-                      )}
+                      {row.isSelf && <small> TY</small>}
                     </td>
                     <td>{pln(row.portfolioValue)}</td>
                     <td className={row.roi >= 0 ? "positive" : "negative"}>

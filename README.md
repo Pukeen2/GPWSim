@@ -1,8 +1,8 @@
-# GPW Simulator
+# Crypto Simulator
 
-Polskojęzyczny edukacyjny symulator inwestowania. Aplikacja używa React, Vite, JavaScript/JSX i HashRouter. Tryb demo i fixture scenario są jawnie syntetyczne; nie są to notowania GPW ani rekomendacje inwestycyjne.
+Polskojęzyczny, edukacyjny symulator handlu kryptowalutami. Aplikacja używa React, Vite, JavaScript/JSX i HashRouter. Wirtualne saldo nie ma wartości pieniężnej. Tryb demo i przykładowy scenariusz są syntetyczne; aplikacja nie wykonuje prawdziwych transakcji ani nie udziela porad inwestycyjnych.
 
-## Uruchomienie lokalne
+## Lokalnie
 
 Wymagany Node.js 20 lub nowszy.
 
@@ -11,52 +11,73 @@ npm ci
 npm run dev
 ```
 
-Zbudowanie statycznego frontendu: `npm run build`. Podgląd: `npm run preview`.
-Formatowanie całego kodu źródłowego: `npm run format`.
+`npm run build` buduje frontend, a `npm run preview` uruchamia podgląd builda. `npm run format` formatuje kod źródłowy.
 
-## Zakres prototypu
+## Funkcje etapu 1
 
-Gotowe widoki: dashboard, lista spółek z wyszukiwaniem, szczegóły instrumentu, portfolio, zlecenia, lista obserwowanych, ranking, profil oraz logowanie i rejestracja. Interfejs jest jasny, responsywny, z nawigacją górną. Dane w `src/data.js` są statycznymi danymi demonstracyjnymi. Bez konfiguracji Supabase aplikacja pozostaje w otwartym trybie demo. Po dodaniu kluczy formularze Auth korzystają z Supabase; strony aplikacji są chronione sesją.
+- Logowanie i rejestracja e-mail/hasło przez Supabase Auth oraz chronione widoki.
+- Rynek ośmiu kryptowalut, wyszukiwanie, sortowanie, obserwowana lista i wykresy.
+- Portfel z gotówką, zarezerwowanymi środkami, wyceną pozycji i wynikiem.
+- Zlecenia market, limit, stop loss i take profit; ilość kryptowaluty może być ułamkowa do 8 miejsc po przecinku.
+- Historia zleceń i transakcji, ranking, ustawienia profilu i ukrywanie wyniku z rankingu.
+- RLS i RPC w Supabase. Zlecenie jest księgowane przez silnik po kolejnej świecy scenariusza.
+- Interfejs pozostaje w jasnym motywie i ma górną nawigację.
+
+Rynek można zasilić historią CoinGecko. Funkcja serwerowa pobiera godzinowe próbki dla 40 dni i agreguje je do dziennych świec używanych przez symulator. Agregacja nie jest natywnym OHLC CoinGecko. Ręczna synchronizacja jest ograniczona do raz na 6 godzin i wymaga zatrzymanej symulacji.
 
 ## Supabase
 
-`supabase/schema.sql` tworzy podstawowe tabele/RLS/Auth. Dla projektu, który ma już uruchomiony bazowy schemat, zastosuj migrację `supabase/migrations/20261211_simulation_engine.sql`. Zawiera rezerwacje kupna/sprzedaży, atomowe RPC zleceń, realizację OHLC, konserwatywny priorytet Stop Loss, historię transakcji, snapshoty, idempotentne blokowanie ticka i nadrabianie zaległych sesji.
+Nie uruchamiaj ponownie `schema.sql` na istniejącym projekcie. Pliki w repozytorium nie zmieniają zdalnej bazy automatycznie.
 
-1. Utwórz projekt Supabase i uruchom `supabase/schema.sql` w SQL Editor.
-2. Uruchom `supabase/migrations/20261211_simulation_engine.sql`, aby zastąpić placeholdery działającym procesorem i RPC.
-3. Skonfiguruj Supabase Auth (e-mail/hasło) i polityki dostępu redirect URL.
-4. Skopiuj `.env.example` do `.env.local` i ustaw `VITE_SUPABASE_URL` oraz `VITE_SUPABASE_ANON_KEY` (publishable/anon key). Klucz `service_role` nie może znaleźć się w aplikacji ani repozytorium. Auth korzysta z `signUp`, `signInWithPassword` i trwałej sesji Supabase; trigger bazy tworzy profil i portfel. Po zmianie pliku `.env.local` uruchom ponownie Vite.
-5. W development możesz uruchomić `supabase/seed/synthetic_demo.sql`. Seed tworzy 40 dni roboczych syntetycznych świec i instrumenty z nazwami `DEMO`; to nie są notowania GPW. Rzeczywiste świece wgrywaj dopiero po potwierdzeniu źródła i licencji.
-6. Włącz `pg_cron` w Dashboard → Integrations → Cron (albo Database → Extensions), a następnie uruchom `supabase/schedule_tick.sql`. Zadanie sprawdza termin co minutę; sama funkcja przesuwa wspólny zegar dopiero po upływie pięciu minut.
-7. Gdy seed jest załadowany, uruchom z SQL Editor `select public.activate_scenario('synthetic-demo');`. To startuje zegar za pięć minut. Stop: `update public.game_state set is_active=false,next_tick_at=null where id=true;`.
+### Istniejąca baza projektu
+
+1. Jeśli nie uruchamiałeś jeszcze migracji profilu, najpierw uruchom `supabase/migrations/20261214_profile_controls.sql`. Następnie uruchom `supabase/migrations/20261214_crypto_domain.sql`. Ta druga zmienia katalog demo na BTC, ETH, SOL, XRP, BNB, DOGE, ADA i DOT, zmienia ilości pozycji/zleceń/transakcji na `numeric(24,8)` i dodaje obsługę poziomów Stop Loss/Take Profit oraz porównania portfela od poprzedniego logowania. Zachowuje konta, saldo i historię.
+2. Zaktualizuj aplikację do tego commita i uruchom ją z dotychczasową konfiguracją `.env.local`.
+3. Uruchom `supabase/seed/synthetic_demo.sql`, aby zastąpić stare świece świecami demo krypto, a następnie aktywuj scenariusz poleceniem `select public.activate_scenario('synthetic-demo');`. Seed resetuje zegar i anuluje oczekujące zlecenia; zachowuje konta, saldo, pozycje i historię wykonanych transakcji.
+
+### Świeży projekt
+
+1. Uruchom kolejno `supabase/schema.sql`, migracje `20261211_simulation_engine.sql`, `20261213_leaderboard.sql`, `20261213_authenticated_table_grants.sql`, `20261214_profile_controls.sql` oraz `20261214_crypto_domain.sql`.
+2. Skonfiguruj Supabase Auth dla e-maila i hasła.
+3. Skopiuj `.env.example` do `.env.local`, ustaw `VITE_SUPABASE_URL` i klucz publishable/anon, po czym uruchom ponownie Vite.
+4. W development uruchom `supabase/seed/synthetic_demo.sql` i aktywuj scenariusz SQL-em podanym wyżej.
+5. Włącz rozszerzenie `pg_cron` i uruchom `supabase/schedule_tick.sql`. Tick sprawdza termin co minutę, a scenariusz przesuwa się co pięć minut.
+
+Nigdy nie umieszczaj klucza `service_role` w frontendzie ani w repozytorium. Harmonogram bazy wymaga zaufanego połączenia z uprawnieniami serwisowymi.
+
+### CoinGecko
+
+1. W Edge Functions → Secrets dodaj `COINGECKO_DEMO_API_KEY` (wspólna synchronizacja używa go po stronie serwera).
+2. W WSL przejdź do katalogu repozytorium, zaloguj Supabase CLI i połącz projekt: `npx supabase login`, następnie `npx supabase link --project-ref TWOJ_PROJECT_REF`.
+3. Wdróż funkcję: `npx supabase functions deploy coingecko-sync`.
+4. Zatrzymaj symulację w SQL Editor: `update public.game_state set is_active=false,next_tick_at=null where id=true;`.
+5. Zaloguj się do aplikacji i wybierz Rynek → **Pobierz dane CoinGecko**. Rynek zapisze świece do bieżącego scenariusza, po czym można go ponownie aktywować.
+
+Funkcja pobiera osiem kryptowalut w PLN (osiem zapytań API na synchronizację). Godzinowe próbki są grupowane według daty UTC; wolumen to ostatni dostępny 24-godzinny wolumen z danego dnia. Funkcja wymaga zalogowanego użytkownika, blokuje synchronizację podczas aktywnej symulacji i stosuje sześciogodzinny odstęp.
 
 ## GitHub Pages
 
-Workflow `.github/workflows/deploy.yml` publikuje `dist` z gałęzi `main`. Vite ustawia ścieżkę `/gpw-simulator/`, kiedy build działa w GitHub Actions. Dla repozytorium o innej nazwie dostosuj `base` w `vite.config.js`. Frontend jest statyczny; klucze serwisowe i zadania schedulerów pozostają po stronie backendu.
+Workflow `.github/workflows/deploy.yml` buduje i publikuje stronę po pushu na `main`.
 
-## Zasady danych i transakcji
+1. Dodaj w ustawieniach repozytorium Actions variable `VITE_SUPABASE_URL` i Actions secret `VITE_SUPABASE_ANON_KEY`.
+2. W Settings → Pages wybierz publikowanie przez **GitHub Actions**.
+3. W Supabase → Authentication → URL Configuration ustaw adres strony jako Site URL oraz dodaj go do Redirect URLs.
+4. Wypchnij zmianę na `main` i sprawdź wynik workflow w zakładce Actions.
 
-Pierwsze wydanie obsługuje wyłącznie akcje, bez ETF-ów, shortów, prowizji i akcji ułamkowych. Market wykonuje się na otwarciu kolejnej sesji. Limit/Stop Loss/Take Profit używa reguł OHLC z migracji silnika. Gdy Stop Loss i Take Profit zostaną dotknięte w tej samej świecy, Stop Loss jest przetwarzany jako pierwszy. Brak świecy pozostawia zlecenie bez realizacji, a wycena portfolio używa ostatniej znanej ceny.
+GitHub Pages hostuje tylko statyczny frontend. Konta, baza i silnik ticków działają w Supabase. Klucz dostawcy danych CoinGecko powinien pozostać po stronie zaufanego backendu, gdy etap 2 będzie realizowany.
 
-## Otwarte blokery przed kompletnym MVP
+## Zasady symulacji
 
-- Projekt Supabase, konfiguracja Auth oraz anon key nie zostały dostarczone.
-- Nie potwierdzono licencji i kompletności rzeczywistych danych GPW; seed danych nie może udawać prawdziwych notowań.
-- Migrację, seed i Cron trzeba uruchomić w projekcie Supabase; pliki lokalne same nie zmieniają zdalnej bazy.
-- Syntetyczny scenariusz służy wyłącznie developmentowi. Rzeczywiste dane GPW wymagają potwierdzonego źródła i licencji.
-- Silnik SQL wymaga wykonania w docelowym Postgresie i testów akceptacyjnych przed użyciem przez wielu uczestników.
+- Aplikacja obsługuje kryptowaluty, bez shortów, prowizji i prawdziwego obrotu.
+- Ilość zlecenia jest dodatnia i ma maksymalnie 8 miejsc po przecinku.
+- Cenę zlecenia i wycenę portfela podaje się w PLN.
+- Scenariusz syntetyczny działa przez całą dobę; nie odpowiada notowaniom żadnej giełdy.
+- Gdy świeca dotyka jednocześnie Stop Loss i Take Profit, silnik rozpatruje Stop Loss jako pierwszy.
 
-## Checklist wymagań
+## Stan etapów
 
-- [x] React/Vite, JavaScript/JSX i HashRouter.
-- [x] Widoki rynkowe, portfelowe, obserwowane, ranking i profil (UI demonstracyjne).
-- [x] Dane testowe oznaczone jako syntetyczne.
-- [x] Podstawowy schemat, RLS oraz RPC place/cancel przygotowane.
-- [x] Formularze Auth, kontekst sesji i chronione trasy (wymagają konfiguracji projektu Supabase).
-- [x] Osobne moduły odczytu rynku i RPC zleceń.
-- [x] Prettier; `npm run format` formatuje `src`.
-- [x] Moduły odczytu rynku i RPC dla zleceń.
-- [x] Procesor ticka transakcyjnie realizujący OHLCV, rezerwacje i zlecenia.
-- [x] Jawnie syntetyczny development seed i konfiguracja Supabase Cron.
-- [ ] Legalny zbiór danych GPW i testy akceptacyjne na wdrożonym projekcie.
-- [ ] Wdrożenie i weryfikacja konfiguracji Supabase/GitHub Pages.
+- [x] Etap 1: funkcje aplikacji i model kryptowalut poza zewnętrznymi danymi rynkowymi.
+- [ ] Etap 2: wdrożenie funkcji CoinGecko i synchronizacja w projekcie Supabase.
+- [ ] Etap 3: wdrożenie GitHub Pages oraz sprawdzenie konfiguracji Supabase/Auth dla publicznego adresu.
+
+Uruchomienie migracji i seeda w zdalnym projekcie Supabase, konfiguracja sekretów GitHub oraz test logowania na wdrożonej stronie wymagają działań na kontach właściciela projektu.

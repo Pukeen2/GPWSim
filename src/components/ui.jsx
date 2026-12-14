@@ -1,5 +1,6 @@
 import {
   Activity,
+  ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
   Sparkles,
@@ -89,23 +90,28 @@ export function Banner({
         <b>{title}</b>
         <small>{text}</small>
       </div>
-      <button>
-        O konfiguracji <ChevronRight size={14} />
-      </button>
     </div>
   );
 }
-export function Btn({ children, onClick, quiet = false }) {
+export function Btn({ children, onClick, quiet = false, disabled = false }) {
   return (
     <button
       className={"btn " + (quiet ? "quiet" : "primary")}
       onClick={onClick}
+      disabled={disabled}
     >
       {children}
     </button>
   );
 }
-export function Stat({ label, value, change, sub, Icon }) {
+export function Stat({
+  label,
+  value,
+  change,
+  changeTone = "positive",
+  sub,
+  Icon,
+}) {
   return (
     <div className="stat">
       <div className="stathead">
@@ -115,8 +121,12 @@ export function Stat({ label, value, change, sub, Icon }) {
       <b className="statvalue">{value}</b>
       <div className="statfoot">
         {change && (
-          <strong className="positive">
-            <ArrowUpRight size={14} />
+          <strong className={changeTone}>
+            {changeTone === "negative" ? (
+              <ArrowDownRight size={14} />
+            ) : (
+              <ArrowUpRight size={14} />
+            )}
             {change}
           </strong>
         )}
@@ -125,9 +135,9 @@ export function Stat({ label, value, change, sub, Icon }) {
     </div>
   );
 }
-export function StockName({ s }) {
+export function CryptoName({ s }) {
   return (
-    <div className="stock-name">
+    <div className="crypto-name">
       <i style={{ color: s.color, background: s.color + "20" }}>
         {s.ticker[0]}
       </i>

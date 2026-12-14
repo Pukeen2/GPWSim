@@ -30,7 +30,10 @@ export default function AuthPage({ mode = "login" }) {
           password,
           options: {
             data: { username },
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: new URL(
+              import.meta.env.BASE_URL,
+              window.location.origin,
+            ).toString(),
           },
         })
       : await supabase.auth.signInWithPassword({ email, password });
@@ -53,7 +56,7 @@ export default function AuthPage({ mode = "login" }) {
     <main className="auth-page">
       <section className="auth-card">
         <Link className="auth-brand" to="/dashboard">
-          <Activity size={19} /> GPW Simulator
+          <Activity size={19} /> Crypto Simulator
         </Link>
         <p className="auth-eyebrow">SYMULATOR INWESTYCYJNY</p>
         <h1>{isRegister ? "Utwórz konto" : "Zaloguj się"}</h1>

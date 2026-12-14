@@ -12,5 +12,6 @@ export async function getLeaderboard(limit = 100) {
     portfolioValue: Number(row.portfolio_value),
     roi: Number(row.roi),
     result: Number(row.result),
+    isSelf: row.is_self,
   }));
 }

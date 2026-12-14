@@ -1,5 +1,25 @@
 import { supabase } from "./supabase.js";
-import { stocks } from "../data.js";
+import { cryptos } from "../data.js";
+
+export async function syncCoinGeckoMarket() {
+  if (!supabase) throw new Error("Supabase nie jest skonfigurowane.");
+  const { data, error } = await supabase.functions.invoke("coingecko-sync", {
+    body: {},
+  });
+  if (error) {
+    const response = error.context;
+    const payload = await response
+      ?.clone()
+      .json()
+      .catch(() => null);
+    throw new Error(
+      payload?.error ||
+        `${error.message}${response?.status ? ` (HTTP ${response.status})` : ""}`,
+    );
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
 
 export async function getMarketSnapshot() {
   if (!supabase) throw new Error("Supabase nie jest skonfigurowane.");
@@ -40,19 +60,21 @@ export async function getMarketSnapshot() {
     byInstrument.set(candle.instrument_id, list);
   }
 
-  const stocksByTicker = new Map(stocks.map((stock) => [stock.ticker, stock]));
+  const cryptosByTicker = new Map(
+    cryptos.map((crypto) => [crypto.ticker, crypto]),
+  );
   const rows = (instruments || [])
-    .filter((instrument) => instrument.type === "stock")
+    .filter((instrument) => instrument.type === "crypto")
     .map((instrument) => {
       const history = byInstrument.get(instrument.id) || [];
       const latest = history[0];
       const previous = history[1];
-      const reference = stocksByTicker.get(instrument.ticker);
+      const reference = cryptosByTicker.get(instrument.ticker);
       return {
         id: instrument.id,
         ticker: instrument.ticker,
         name: instrument.name,
-        sector: reference?.sector || "Spółka GPW",
+        category: reference?.category || "Kryptowaluta",
         color: reference?.color || "#526b5f",
         price: latest ? Number(latest.close) : null,
         change:
