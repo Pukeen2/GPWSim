@@ -1,70 +1,80 @@
+import { useEffect } from "react";
+import { useParams } from "react-router-dom";
+import { Clock3, Plus, Star } from "lucide-react";
+import { spark, cryptos } from "../data";
 import {
-  Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  Bell,
-  BriefcaseBusiness,
-  ChartNoAxesCombined,
-  ChevronDown,
-  ChevronRight,
-  Clock3,
-  Compass,
-  CreditCard,
-  Eye,
-  FileClock,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  TrendingUp,
-  Wallet,
-  X,
-} from "lucide-react";
-import { spark, stocks } from "../data";
-import {
-  Banner,
   Btn,
   Chart,
   Heading,
   Section,
-  Stat,
-  StockName,
+  CryptoName,
   fmt,
   locationHash,
   pln,
 } from "../components/ui.jsx";
 
-export function Instrument({ stock: s, watch, toggle, order }) {
-  s = s || stocks[0];
+export function Instrument({
+  rows = [],
+  crypto,
+  onSelect,
+  watch,
+  toggle,
+  order,
+}) {
+  const { ticker } = useParams();
+  const instrument =
+    rows.find((row) => row.ticker.toLowerCase() === ticker?.toLowerCase()) ||
+    (crypto?.ticker.toLowerCase() === ticker?.toLowerCase() ? crypto : null);
+  useEffect(() => {
+    if (instrument && onSelect) onSelect(instrument);
+  }, [instrument, onSelect]);
+
+  if (!instrument) {
+    return (
+      <>
+        <Heading
+          over="RYNEK"
+          title="Instrument niedostępny"
+          desc="Nie znaleziono symbolu w aktualnym zestawie instrumentów."
+        />
+        <Btn quiet onClick={() => locationHash("/market")}>
+          Wróć do rynku
+        </Btn>
+      </>
+    );
+  }
+
+  const candle = instrument.candle;
+  const price = instrument.price;
+  const priceLabel = price == null ? "—" : pln(price);
+  const isWatched = watch.includes(instrument.ticker);
+
   return (
     <>
       <button className="back" onClick={() => locationHash("/market")}>
-        ‹ Rynek / {s.ticker}
+        ‹ Rynek / {instrument.ticker}
       </button>
       <Heading
-        over={s.sector.toUpperCase()}
+        over={instrument.category.toUpperCase()}
         title={
           <span className="instrument-title">
-            <i style={{ background: s.color + "20", color: s.color }}>
-              {s.ticker[0]}
+            <i
+              style={{
+                background: instrument.color + "20",
+                color: instrument.color,
+              }}
+            >
+              {instrument.ticker[0]}
             </i>
-            {s.name}
+            {instrument.name}
           </span>
         }
-        desc={`${s.ticker} · Główny rynek GPW · PLN`}
+        desc={`${instrument.ticker} · ${instrument.exchange || "CRYPTO"} · ${instrument.currency || "PLN"}`}
         actions={
           <>
-            <Btn quiet onClick={() => toggle(s.ticker)}>
-              <Star
-                size={15}
-                fill={watch.includes(s.ticker) ? "currentColor" : "none"}
-              />
-              {watch.includes(s.ticker) ? "Obserwujesz" : "Obserwuj"}
+            <Btn quiet onClick={() => toggle(instrument.ticker)}>
+              <Star size={15} fill={isWatched ? "currentColor" : "none"} />
+              {isWatched ? "Obserwujesz" : "Obserwuj"}
             </Btn>
             <Btn onClick={order}>
               <Plus size={16} /> Złóż zlecenie
@@ -74,65 +84,67 @@ export function Instrument({ stock: s, watch, toggle, order }) {
       />
       <div className="instrument-summary">
         <div>
-          <b>{pln(s.price)}</b>
-          <p className={s.change >= 0 ? "positive" : "negative"}>
-            ↗ {s.change > 0 ? "+" : ""}
-            {fmt(s.change)}% <span>dzisiaj</span>
+          <b>{priceLabel}</b>
+          <p className={instrument.change >= 0 ? "positive" : "negative"}>
+            {instrument.change == null
+              ? "Brak zmiany do porównania"
+              : `${instrument.change > 0 ? "+" : ""}${fmt(instrument.change)}%`}
+            <span>
+              {candle?.session_date
+                ? ` · sesja ${candle.session_date}`
+                : " · brak świecy"}
+            </span>
           </p>
         </div>
         <div>
           {[
-            ["OTWARCIE", pln(s.price * 0.992)],
-            ["MAKSIMUM", pln(s.price * 1.013)],
-            ["MINIMUM", pln(s.price * 0.984)],
-            ["WOLUMEN", s.volume],
-          ].map((x) => (
-            <div key={x[0]}>
-              <small>{x[0]}</small>
-              <b>{x[1]}</b>
+            ["OTWARCIE", candle?.open],
+            ["MAKSIMUM", candle?.high],
+            ["MINIMUM", candle?.low],
+            ["WOLUMEN", candle?.volume],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <small>{label}</small>
+              <b>
+                {value == null
+                  ? "—"
+                  : label === "WOLUMEN"
+                    ? new Intl.NumberFormat("pl-PL").format(Number(value))
+                    : pln(Number(value))}
+              </b>
             </div>
           ))}
         </div>
       </div>
       <div className="instrumentgrid">
         <Section title="Wykres ceny" cls="chartpanel">
-          <Chart
-            data={s.id ? s.history : spark(s.price, 60)}
-            height={310}
-            grid
-          />
+          {instrument.history?.length ? (
+            <Chart data={instrument.history} height={310} grid />
+          ) : (
+            <div className="empty">Brak historii cen dla tego instrumentu.</div>
+          )}
         </Section>
-        <Section title="Kup / Sprzedaj" cls="ticket">
-          <div className="switch">
-            <button className="buy">Kupno</button>
-            <button>Sprzedaż</button>
+        <Section title="Zlecenie" cls="ticket">
+          <CryptoName s={instrument} />
+          <div className="order-quote">
+            <span>Ostatnie zamknięcie</span>
+            <b>{priceLabel}</b>
           </div>
-          <label>TYP ZLECENIA</label>
-          <select>
-            <option>Market</option>
-            <option>Limit Buy</option>
-            <option>Limit Sell</option>
-            <option>Stop Loss</option>
-            <option>Take Profit</option>
-          </select>
-          <label>LICZBA AKCJI</label>
-          <input defaultValue="10" type="number" />
-          <div className="estimate">
-            Szacowana wartość <b>{pln(s.price * 10)}</b>
+          <div className="modalinfo">
+            <Clock3 size={15} />
+            Zlecenie zostanie rozpatrzone przez silnik symulacji na kolejnym
+            ticku.
           </div>
-          <button className="btn primary wide" onClick={order}>
-            Dalej do zlecenia <ChevronRight size={15} />
-          </button>
-          <small className="hint">
-            <Clock3 size={13} /> Market wykona się po otwarciu następnej sesji.
-          </small>
+          <Btn onClick={order}>
+            <Plus size={16} /> Przygotuj zlecenie
+          </Btn>
         </Section>
       </div>
       <Section title="O instrumencie" cls="about">
         <p>
-          {s.name} — notowanie przykładowe na potrzeby demonstracyjnej wersji
-          GPW Simulator. Dane są syntetyczne i nie odzwierciedlają rzeczywistych
-          notowań ani rekomendacji.
+          Dane cenowe pochodzą z aktywnego scenariusza symulacji. W trybie
+          demonstracyjnym są syntetyczne i nie są rzeczywistymi notowaniami
+          rynkowymi.
         </p>
       </Section>
     </>

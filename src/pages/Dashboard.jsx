@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { cryptoAmount } from "../utils/format.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import {
+  ArrowDownRight,
   ArrowUpRight,
   BriefcaseBusiness,
   ChartNoAxesCombined,
@@ -15,11 +18,17 @@ import {
   Heading,
   Section,
   Stat,
-  StockName,
+  CryptoName,
   fmt,
   locationHash,
   pln,
 } from "../components/ui.jsx";
+
+const historyLengths = { "1T": 5, "1M": 21, "3M": 63, "1R": 252 };
+
+function csvCell(value) {
+  return `"${String(value ?? "").replaceAll('"', '""')}"`;
+}
 
 export function Dashboard({
   go,
@@ -36,6 +45,7 @@ export function Dashboard({
   period,
   setPeriod,
 }) {
+  const { loginSnapshot } = useAuth();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -46,7 +56,11 @@ export function Dashboard({
   const cash = portfolio?.cash ?? (demo ? 42176.8 : null);
   const value = portfolio?.value ?? (demo ? 108432.6 : null);
   const positions = portfolio?.positions ?? [];
-  const valueHistory = history?.length ? history : demo ? data : [];
+  const historySource = history?.length ? history : demo ? data : [];
+  const valueHistory =
+    period === "MAX"
+      ? historySource
+      : historySource.slice(-(historyLengths[period] || historySource.length));
   const latestSnapshot = history?.at(-1);
   const previousSnapshot = history?.at(-2);
   const dailyChange =
@@ -63,11 +77,56 @@ export function Dashboard({
     : null;
   const sessionDate = game?.current_session_date;
   const watchedRows = rows
-    .filter((stock) => watch.includes(stock.ticker))
+    .filter((crypto) => watch.includes(crypto.ticker))
     .slice(0, 4);
+
+  function downloadReport() {
+    if (!portfolio) {
+      notify("Raport będzie dostępny po załadowaniu portfela.");
+      return;
+    }
+    const report = [
+      ["Typ", "Data sesji", "Instrument", "Ilość", "Wartość PLN", "ROI %"],
+      ...history.map((snapshot) => [
+        "Snapshot",
+        snapshot.date,
+        "",
+        "",
+        snapshot.v,
+        snapshot.roi,
+      ]),
+      ...positions.map((position) => [
+        "Pozycja",
+        "",
+        position.instruments.ticker,
+        position.quantity,
+        position.marketValue,
+        "",
+      ]),
+      ["Saldo", "", "Gotówka", "", portfolio.cash, ""],
+      ["Stan", "", "Wartość konta", "", portfolio.value, portfolio.roi],
+    ]
+      .map((row) => row.map(csvCell).join(";"))
+      .join("\r\n");
+    const blob = new Blob(["\uFEFF", report], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "crypto-simulator-raport.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <>
+      {loginSnapshot?.previous_value != null && (
+        <Banner
+          title="Zmiana od poprzedniego logowania"
+          text={`${Number(loginSnapshot.change_amount) >= 0 ? "+" : ""}${pln(Number(loginSnapshot.change_amount))} · wartość portfela ${pln(Number(loginSnapshot.current_value))}`}
+        />
+      )}
       <Heading
         over={
           sessionDate
@@ -78,12 +137,7 @@ export function Dashboard({
         desc="Stan konta, pozycje i wspólny zegar symulacji."
         actions={
           <>
-            <Btn
-              quiet
-              onClick={() =>
-                notify("Raport będzie dostępny w kolejnym etapie.")
-              }
-            >
+            <Btn quiet onClick={downloadReport}>
               Pobierz raport
             </Btn>
             <Btn onClick={() => locationHash("/market")}>
@@ -115,6 +169,7 @@ export function Dashboard({
               ? undefined
               : `${changePercent >= 0 ? "+" : ""}${fmt(changePercent)}%`
           }
+          changeTone={changePercent < 0 ? "negative" : "positive"}
           sub="gotówka i wycena pozycji"
           Icon={Wallet}
         />
@@ -138,6 +193,7 @@ export function Dashboard({
               : pln(value - (portfolio?.initialCash ?? 100000))
           }
           change={portfolio ? `${fmt(portfolio.roi)}%` : undefined}
+          changeTone={portfolio?.roi < 0 ? "negative" : "positive"}
           sub="wirtualny kapitał początkowy: 100 000 zł"
           Icon={ChartNoAxesCombined}
         />
@@ -147,13 +203,18 @@ export function Dashboard({
           <div className="charthead">
             <div>
               <label>WARTOŚĆ PORTFELA</label>
-              <h2>{pln(value)}</h2>
+              <h2>{value == null ? "—" : pln(value)}</h2>
               <p className="gain">
                 {dailyChange == null ? (
                   "Brak zamkniętych sesji do porównania"
                 ) : (
                   <b>
-                    <ArrowUpRight size={14} /> {dailyChange >= 0 ? "+" : ""}
+                    {dailyChange >= 0 ? (
+                      <ArrowUpRight size={14} />
+                    ) : (
+                      <ArrowDownRight size={14} />
+                    )}{" "}
+                    {dailyChange >= 0 ? "+" : ""}
                     {pln(dailyChange)} od poprzedniej sesji
                   </b>
                 )}
@@ -241,7 +302,7 @@ export function Dashboard({
                   {positions.slice(0, 5).map((position) => (
                     <tr key={position.id}>
                       <td>
-                        <StockName
+                        <CryptoName
                           s={{
                             ticker: position.instruments.ticker,
                             name: position.instruments.name,
@@ -249,7 +310,7 @@ export function Dashboard({
                           }}
                         />
                       </td>
-                      <td>{position.quantity}</td>
+                      <td>{cryptoAmount(Number(position.quantity))}</td>
                       <td>{pln(Number(position.avg_price))}</td>
                       <td>{pln(position.marketValue)}</td>
                       <td
@@ -276,25 +337,25 @@ export function Dashboard({
           onClick={() => locationHash("/watchlist")}
           cls="watched"
         >
-          {watchedRows.map((stock) => (
+          {watchedRows.map((crypto) => (
             <div
               className="watchrow"
-              key={stock.ticker}
-              onClick={() => go(stock)}
+              key={crypto.ticker}
+              onClick={() => go(crypto)}
             >
-              <StockName s={stock} />
+              <CryptoName s={crypto} />
               <div>
-                <b>{stock.price == null ? "—" : pln(stock.price)}</b>
-                <small className={stock.change >= 0 ? "positive" : "negative"}>
-                  {stock.change == null
+                <b>{crypto.price == null ? "—" : pln(crypto.price)}</b>
+                <small className={crypto.change >= 0 ? "positive" : "negative"}>
+                  {crypto.change == null
                     ? "—"
-                    : `${stock.change > 0 ? "+" : ""}${fmt(stock.change)}%`}
+                    : `${crypto.change > 0 ? "+" : ""}${fmt(crypto.change)}%`}
                 </small>
               </div>
               <button
                 onClick={(event) => {
                   event.stopPropagation();
-                  toggle(stock.ticker);
+                  toggle(crypto.ticker);
                 }}
               >
                 Usuń
@@ -302,7 +363,9 @@ export function Dashboard({
             </div>
           ))}
           {!watchedRows.length && (
-            <div className="empty">Nie obserwujesz jeszcze żadnej spółki.</div>
+            <div className="empty">
+              Nie obserwujesz jeszcze żadnej kryptowaluty.
+            </div>
           )}
         </Section>
       </div>

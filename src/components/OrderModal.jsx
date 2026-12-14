@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronRight, Clock3, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { placeOrder } from "../services/tradingService.js";
-import { StockName, pln } from "./ui.jsx";
+import { CryptoName, pln } from "./ui.jsx";
 
 const typeValues = {
   Market: "market",
@@ -12,11 +12,11 @@ const typeValues = {
   "Take Profit": "take_profit",
 };
 
-export default function OrderModal({ stock, close, notify, onPlaced }) {
+export default function OrderModal({ crypto, close, notify, onPlaced }) {
   const { configured } = useAuth();
   const [side, setSide] = useState("buy");
   const [type, setType] = useState("Market");
-  const [quantity, setQuantity] = useState("10");
+  const [quantity, setQuantity] = useState("0.01");
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const isExitOrder = ["Limit Sell", "Stop Loss", "Take Profit"].includes(type);
@@ -26,8 +26,14 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
   const orderPrice = Number(price);
 
   async function submit() {
-    if (!Number.isInteger(numericQuantity) || numericQuantity <= 0) {
-      notify("Podaj dodatnią, całkowitą liczbę akcji.");
+    if (
+      !Number.isFinite(numericQuantity) ||
+      numericQuantity <= 0 ||
+      Number(quantity.split(".")[1]?.length || 0) > 8
+    ) {
+      notify(
+        "Podaj dodatnią ilość kryptowaluty (maksymalnie 8 miejsc po przecinku).",
+      );
       return;
     }
     if (
@@ -42,7 +48,7 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
       close();
       return;
     }
-    if (!stock?.id) {
+    if (!crypto?.id) {
       notify("Nie znaleziono instrumentu w bazie danych.");
       return;
     }
@@ -50,7 +56,7 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
     setBusy(true);
     try {
       await placeOrder({
-        instrumentId: stock.id,
+        instrumentId: crypto.id,
         side: effectiveSide,
         type: typeValues[type],
         quantity: numericQuantity,
@@ -78,9 +84,9 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
             <X />
           </button>
         </div>
-        <div className="modalstock">
-          <StockName s={stock} />
-          <b>{pln(stock.price)}</b>
+        <div className="modalcrypto">
+          <CryptoName s={crypto} />
+          <b>{pln(crypto.price)}</b>
         </div>
         <div className="switch">
           <button
@@ -104,23 +110,36 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
             <option key={label}>{label}</option>
           ))}
         </select>
-        <label>LICZBA AKCJI</label>
+        <label>ILOŚĆ KRYPTOWALUTY</label>
         <div className="qty">
           <button
             onClick={() =>
-              setQuantity(String(Math.max(1, numericQuantity - 1)))
+              setQuantity(
+                String(
+                  Math.max(
+                    0.00000001,
+                    Math.round((numericQuantity - 0.01) * 1e8) / 1e8,
+                  ),
+                ),
+              )
             }
           >
             −
           </button>
           <input
             type="number"
-            min="1"
-            step="1"
+            min="0.00000001"
+            step="0.00000001"
             value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
           />
-          <button onClick={() => setQuantity(String(numericQuantity + 1))}>
+          <button
+            onClick={() =>
+              setQuantity(
+                String(Math.round((numericQuantity + 0.01) * 1e8) / 1e8),
+              )
+            }
+          >
             +
           </button>
         </div>
@@ -144,7 +163,7 @@ export default function OrderModal({ stock, close, notify, onPlaced }) {
           </>
         )}
         <div className="estimate">
-          Szacowana wartość <b>{pln(stock.price * (numericQuantity || 0))}</b>
+          Szacowana wartość <b>{pln(crypto.price * (numericQuantity || 0))}</b>
         </div>
         <div className="modalinfo">
           <Clock3 size={15} />

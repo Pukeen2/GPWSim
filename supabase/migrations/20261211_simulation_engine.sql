@@ -1,5 +1,5 @@
 -- Transactional daily-session engine. This migration adds exactly one demo scenario.
--- Demo candles are synthetic and are not represented as historical GPW quotes.
+-- Demo candles are synthetic and are not represented as historical crypto quotes.
 
 create table if not exists public.scenario_sessions (
   scenario_id text not null,
@@ -13,13 +13,16 @@ revoke all on public.scenario_sessions from anon,authenticated;
 
 alter table public.orders
   add column if not exists reserved_amount numeric(18,2) not null default 0;
+alter table public.positions alter column quantity type numeric(24,8) using quantity::numeric(24,8);
+alter table public.orders alter column quantity type numeric(24,8) using quantity::numeric(24,8);
+alter table public.trades alter column quantity type numeric(24,8) using quantity::numeric(24,8);
 create index if not exists orders_instrument_status on public.orders(instrument_id,status);
 
 create or replace function public.place_order(
   p_instrument uuid,
   p_side text,
   p_type text,
-  p_quantity integer,
+  p_quantity numeric,
   p_price numeric default null
 ) returns uuid
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -28,15 +31,15 @@ declare
   st public.game_state%rowtype;
   inst public.instruments%rowtype;
   pf public.portfolios%rowtype;
-  held integer;
-  reserved integer;
+  held numeric;
+  reserved numeric;
   reserved_cash numeric(18,2);
   reference_price numeric(18,4);
   amount numeric(18,2) := 0;
   new_order uuid;
 begin
   if u is null then raise exception 'Zaloguj się, aby złożyć zlecenie'; end if;
-  if p_quantity is null or p_quantity <= 0 then raise exception 'Liczba akcji musi być dodatnią liczbą całkowitą'; end if;
+  if p_quantity is null or p_quantity <= 0 or p_quantity <> round(p_quantity,8) then raise exception 'Ilość musi być dodatnia i mieć maksymalnie 8 miejsc po przecinku'; end if;
   if p_side not in ('buy','sell') or p_type not in ('market','limit','stop_loss','take_profit') then
     raise exception 'Nieprawidłowy typ zlecenia';
   end if;
@@ -50,7 +53,7 @@ begin
   select * into st from public.game_state where id=true for share;
   if not found or not st.is_active then raise exception 'Symulacja jest nieaktywna'; end if;
   select * into inst from public.instruments
-    where id=p_instrument and active and tradable and type='stock';
+    where id=p_instrument and active and tradable and type='crypto';
   if not found then raise exception 'Instrument nie jest dostępny do handlu'; end if;
   select close into reference_price from public.market_candles
     where instrument_id=p_instrument and (st.current_session_date is null or session_date<=st.current_session_date)
@@ -72,7 +75,7 @@ begin
     if not found then held:=0; end if;
     select coalesce(sum(quantity),0) into reserved from public.orders
       where user_id=u and instrument_id=p_instrument and side='sell' and status='pending';
-    if held-reserved < p_quantity then raise exception 'Niewystarczająca liczba dostępnych akcji'; end if;
+    if held-reserved < p_quantity then raise exception 'Niewystarczająca liczba dostępnych kryptowalut'; end if;
   end if;
 
   insert into public.orders(user_id,instrument_id,side,order_type,quantity,limit_price,
@@ -81,8 +84,8 @@ begin
   returning id into new_order;
   return new_order;
 end $$;
-revoke all on function public.place_order(uuid,text,text,integer,numeric) from public,anon;
-grant execute on function public.place_order(uuid,text,text,integer,numeric) to authenticated;
+revoke all on function public.place_order(uuid,text,text,numeric,numeric) from public,anon;
+grant execute on function public.place_order(uuid,text,text,numeric,numeric) to authenticated;
 
 create or replace function public.cancel_order(p_order uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -109,7 +112,7 @@ begin
     select 1 from public.scenario_sessions s
     where s.scenario_id=p_scenario and not exists (
       select 1 from public.market_candles c join public.instruments i on i.id=c.instrument_id
-      where c.session_date=s.session_date and i.active and i.tradable and i.type='stock'
+      where c.session_date=s.session_date and i.active and i.tradable and i.type='crypto'
     )
   ) then raise exception 'Scenariusz ma sesję bez świec dla instrumentów handlowalnych'; end if;
   if exists (select 1 from public.game_state where id=true and is_active) then
@@ -204,7 +207,7 @@ begin
       else
         select * into pos from public.positions where user_id=o.user_id and instrument_id=o.instrument_id for update;
         if not found or pos.quantity<o.quantity then
-          update public.orders set status='rejected',reject_reason='Brak akcji przy cenie wykonania',reserved_amount=0 where id=o.id;
+          update public.orders set status='rejected',reject_reason='Brak kryptowalut przy cenie wykonania',reserved_amount=0 where id=o.id;
           continue;
         end if;
         gross:=round(fill_price*o.quantity,2);

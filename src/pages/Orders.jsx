@@ -3,11 +3,12 @@ import { FileClock, Plus } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { cancelOrder } from "../services/tradingService.js";
 import { getOrderHistory } from "../services/ordersService.js";
+import { cryptoAmount } from "../utils/format.js";
 import {
   Btn,
   Heading,
   Section,
-  StockName,
+  CryptoName,
   locationHash,
   pln,
 } from "../components/ui.jsx";
@@ -36,21 +37,26 @@ export function Orders({ notify }) {
   const [loading, setLoading] = useState(configured);
   const [error, setError] = useState("");
 
-  const refresh = useCallback(async () => {
-    if (!configured || !user) return;
-    setLoading(true);
-    try {
-      setHistory(await getOrderHistory(user.id));
-      setError("");
-    } catch (requestError) {
-      setError(requestError.message || "Nie udało się pobrać historii.");
-    } finally {
-      setLoading(false);
-    }
-  }, [configured, user]);
+  const refresh = useCallback(
+    async (showLoading = false) => {
+      if (!configured || !user) return;
+      if (showLoading) setLoading(true);
+      try {
+        setHistory(await getOrderHistory(user.id));
+        setError("");
+      } catch (requestError) {
+        setError(requestError.message || "Nie udało się pobrać historii.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [configured, user],
+  );
 
   useEffect(() => {
-    refresh();
+    refresh(true);
+    const timer = window.setInterval(() => refresh(), 30000);
+    return () => window.clearInterval(timer);
   }, [refresh]);
 
   async function handleCancel(orderId) {
@@ -102,7 +108,7 @@ export function Orders({ notify }) {
               <thead>
                 <tr>
                   <th>DATA SESJI</th>
-                  <th>SPÓŁKA</th>
+                  <th>KRYPTOWALUTA</th>
                   <th>STRONA</th>
                   <th>ILOŚĆ</th>
                   <th>CENA</th>
@@ -118,7 +124,7 @@ export function Orders({ notify }) {
                       {trade.instruments.name}
                     </td>
                     <td>{sideLabel(trade.side)}</td>
-                    <td>{trade.quantity}</td>
+                    <td>{cryptoAmount(Number(trade.quantity))}</td>
                     <td>{pln(Number(trade.execution_price))}</td>
                     <td>
                       {pln(Number(trade.execution_price) * trade.quantity)}
@@ -134,7 +140,7 @@ export function Orders({ notify }) {
             <table>
               <thead>
                 <tr>
-                  <th>SPÓŁKA</th>
+                  <th>KRYPTOWALUTA</th>
                   <th>STRONA</th>
                   <th>TYP</th>
                   <th>ILOŚĆ</th>
@@ -152,7 +158,7 @@ export function Orders({ notify }) {
                     </td>
                     <td>{sideLabel(order.side)}</td>
                     <td>{order.order_type}</td>
-                    <td>{order.quantity}</td>
+                    <td>{cryptoAmount(Number(order.quantity))}</td>
                     <td>
                       {order.limit_price
                         ? pln(Number(order.limit_price))

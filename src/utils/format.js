@@ -7,3 +7,6 @@ export const pln = (value) =>
 
 export const fmt = (value) =>
   new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(value);
+
+export const cryptoAmount = (value) =>
+  new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 8 }).format(value);

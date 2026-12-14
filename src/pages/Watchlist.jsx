@@ -25,7 +25,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { spark, stocks } from "../data";
+import { spark, cryptos } from "../data";
 import {
   Banner,
   Btn,
@@ -33,34 +33,38 @@ import {
   Heading,
   Section,
   Stat,
-  StockName,
+  CryptoName,
   fmt,
   locationHash,
   pln,
 } from "../components/ui.jsx";
 
-export function Watchlist({ rows, toggle, go }) {
+export function Watchlist({ rows, toggle, go, connected }) {
   return (
     <>
       <Heading
         over="TWOJE LISTY"
         title="Obserwowane"
-        desc="Miej ulubione spółki zawsze pod ręką."
+        desc="Miej ulubione kryptowaluty zawsze pod ręką."
         actions={
           <Btn onClick={() => locationHash("/market")}>
-            <Plus size={16} /> Dodaj spółkę
+            <Plus size={16} /> Dodaj kryptowalutę
           </Btn>
         }
       />
       <Banner
-        title={`${rows.length} obserwowane spółki`}
-        text="Notowania testowe · Lista zapisywana tymczasowo."
+        title={`${rows.length} obserwowane kryptowaluty`}
+        text={
+          connected
+            ? "Notowania z aktywnego scenariusza · Lista zapisywana na koncie."
+            : "Dane syntetyczne · Lista tymczasowa w tej sesji."
+        }
       />
       <div className="watchgrid">
         {rows.map((s) => (
           <section className="panel watchcard" key={s.ticker}>
             <div className="watchtop">
-              <StockName s={s} />
+              <CryptoName s={s} />
               <button className="star" onClick={() => toggle(s.ticker)}>
                 <Star size={16} fill="currentColor" />
               </button>
@@ -73,7 +77,7 @@ export function Watchlist({ rows, toggle, go }) {
             <Chart data={s.id ? s.history : spark(s.seed)} height={75} />
             <div className="watchbottom">
               <small>
-                {s.sector} · Wolumen {s.volume}
+                {s.category} · Wolumen {s.volume}
               </small>
               <button onClick={() => go(s)}>
                 Szczegóły <ChevronRight size={13} />

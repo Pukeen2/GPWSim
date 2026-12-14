@@ -1,11 +1,11 @@
 {
-  "name": "gpw-simulator",
+  "name": "crypto-simulator",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build --configLoader runner",
     "preview": "vite preview",
     "format": "prettier --write \"src/**/*.{js,jsx}\""
   },

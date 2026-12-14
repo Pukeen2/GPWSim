@@ -1,43 +1,22 @@
-import {
-  Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  Bell,
-  BriefcaseBusiness,
-  ChartNoAxesCombined,
-  ChevronDown,
-  ChevronRight,
-  Clock3,
-  Compass,
-  CreditCard,
-  Eye,
-  FileClock,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  TrendingUp,
-  Wallet,
-  X,
-} from "lucide-react";
-import { spark, stocks } from "../data";
+import { useMemo, useState } from "react";
+import { RefreshCw, Search, ShieldCheck, Star } from "lucide-react";
+import { spark } from "../data";
 import {
   Banner,
-  Btn,
   Chart,
   Heading,
   Section,
-  Stat,
-  StockName,
+  CryptoName,
   fmt,
-  locationHash,
   pln,
 } from "../components/ui.jsx";
+
+const sorters = {
+  ticker: (a, b) => a.ticker.localeCompare(b.ticker),
+  priceHigh: (a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity),
+  priceLow: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
+  change: (a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity),
+};
 
 export function Market({
   rows,
@@ -46,22 +25,32 @@ export function Market({
   go,
   watch,
   toggle,
-  order,
   loading,
   error,
   connected,
   sessionDate,
+  onSync,
+  syncing,
 }) {
+  const [sort, setSort] = useState("ticker");
+  const sortedRows = useMemo(
+    () => [...rows].sort(sorters[sort] || sorters.ticker),
+    [rows, sort],
+  );
+
   return (
     <>
       <Heading
-        over="GŁÓWNY RYNEK GPW"
+        over="RYNEK KRYPTOWALUT"
         title="Rynek"
-        desc="Odkrywaj spółki i śledź notowania w symulacji."
+        desc="Odkrywaj kryptowaluty i śledź notowania w symulacji."
         actions={
-          <Btn onClick={order}>
-            <Plus size={16} /> Nowe zlecenie
-          </Btn>
+          connected && (
+            <button className="btn quiet" onClick={onSync} disabled={syncing}>
+              <RefreshCw size={14} className={syncing ? "spin" : ""} />
+              {syncing ? "Pobieranie danych…" : "Pobierz dane CoinGecko"}
+            </button>
+          )
         }
       />
       <Banner
@@ -69,7 +58,7 @@ export function Market({
         text={
           connected
             ? `Sesja ${sessionDate || "nieustalona"} · dane z Supabase`
-            : "Dane syntetyczne · Data symulacji: 24 marca 2025"
+            : "Dane syntetyczne · wyłącznie do demonstracji"
         }
       />
       <div className="toolbar">
@@ -77,27 +66,32 @@ export function Market({
           <Search size={16} />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Szukaj spółki lub symbolu..."
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Szukaj kryptowaluty lub symbolu..."
           />
-          <kbd>⌘ K</kbd>
         </div>
-        <button>
-          Wszystkie sektory <ChevronDown size={15} />
-        </button>
-        <button>
-          Sortuj: popularne <ChevronDown size={15} />
-        </button>
+        <label className="market-sort">
+          Sortuj
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="ticker">Symbol A–Z</option>
+            <option value="priceHigh">Cena: malejąco</option>
+            <option value="priceLow">Cena: rosnąco</option>
+            <option value="change">Zmiana: największa</option>
+          </select>
+        </label>
       </div>
-      <Section title="Spółki GPW" cls="markettable">
+      <Section title="Kryptowaluty" cls="markettable">
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
-                <th>SPÓŁKA</th>
+                <th>KRYPTOWALUTA</th>
                 <th>CENA</th>
                 <th>ZMIANA DZIENNA</th>
-                <th>WYKRES (1M)</th>
+                <th>WYKRES</th>
                 <th>WOLUMEN</th>
                 <th />
               </tr>
@@ -105,42 +99,51 @@ export function Market({
             <tbody>
               {!loading &&
                 !error &&
-                rows.map((s) => (
-                  <tr key={s.ticker} onClick={() => go(s)}>
+                sortedRows.map((crypto) => (
+                  <tr key={crypto.ticker} onClick={() => go(crypto)}>
                     <td>
-                      <StockName s={s} />
+                      <CryptoName s={crypto} />
                     </td>
-                    <td>{pln(s.price)}</td>
+                    <td>{crypto.price == null ? "—" : pln(crypto.price)}</td>
                     <td>
                       <span
-                        className={"pill " + (s.change >= 0 ? "pup" : "pdown")}
+                        className={
+                          "pill " + (crypto.change >= 0 ? "pup" : "pdown")
+                        }
                       >
-                        {s.change == null
+                        {crypto.change == null
                           ? "—"
-                          : `${s.change >= 0 ? "↗" : "↘"} ${s.change > 0 ? "+" : ""}${fmt(s.change)}%`}
+                          : `${crypto.change >= 0 ? "↗" : "↘"} ${crypto.change > 0 ? "+" : ""}${fmt(crypto.change)}%`}
                       </span>
                     </td>
                     <td className="spark">
                       <Chart
-                        data={s.id ? s.history : spark(s.seed)}
-                        color={s.change < 0 ? "#ef7780" : "#80e5bc"}
+                        data={crypto.id ? crypto.history : spark(crypto.seed)}
+                        color={crypto.change < 0 ? "#c43f45" : "#17835e"}
                         height={40}
                         tip={false}
                       />
                     </td>
-                    <td className="muted">{s.volume}</td>
+                    <td className="muted">{crypto.volume || "—"}</td>
                     <td>
                       <button
                         className="star"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggle(s.ticker);
+                        aria-label={
+                          watch.includes(crypto.ticker)
+                            ? "Usuń z obserwowanych"
+                            : "Dodaj do obserwowanych"
+                        }
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle(crypto.ticker);
                         }}
                       >
                         <Star
                           size={16}
                           fill={
-                            watch.includes(s.ticker) ? "currentColor" : "none"
+                            watch.includes(crypto.ticker)
+                              ? "currentColor"
+                              : "none"
                           }
                         />
                       </button>
@@ -156,15 +159,11 @@ export function Market({
               <span>{error}</span>
             </div>
           )}
-          {!loading && !error && !rows.length && (
+          {!loading && !error && !sortedRows.length && (
             <div className="empty">
               <Search />
               <b>
-                {query
-                  ? "Nie znaleziono spółek"
-                  : connected
-                    ? "Brak świec w bazie"
-                    : "Brak spółek"}
+                {query ? "Nie znaleziono kryptowalut" : "Brak świec w bazie"}
               </b>
               <span>
                 {query
@@ -175,15 +174,20 @@ export function Market({
           )}
         </div>
         <div className="tablefoot">
-          Wyświetlono {rows.length} spółek{" "}
-          <button>
-            Następna <ChevronRight size={14} />
-          </button>
+          Wyświetlono {sortedRows.length} kryptowalut
         </div>
       </Section>
       <div className="disclaimer">
-        <ShieldCheck size={15} /> Wskaźniki giełdowe są informacyjne i nie można
-        nimi handlować.
+        <ShieldCheck size={15} /> Świece agregowane z godzinowych próbek
+        CoinGecko; transakcje wykonuje symulator.{" "}
+        <a
+          href="https://www.coingecko.com/en/api"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Data provided by CoinGecko
+        </a>
+        .
       </div>
     </>
   );

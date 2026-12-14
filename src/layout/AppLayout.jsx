@@ -13,7 +13,7 @@ const links = [
   ["/leaderboard", "Ranking"],
 ];
 
-export default function AppLayout({ children, toast, modal, portfolio }) {
+export default function AppLayout({ children, toast, modal, portfolio, game }) {
   const { pathname } = useLocation();
   const { user, configured } = useAuth();
   const current =
@@ -25,7 +25,7 @@ export default function AppLayout({ children, toast, modal, portfolio }) {
           <span className="brandmark">
             <Activity size={17} />
           </span>
-          <b>GPW Simulator</b>
+          <b>Crypto Simulator</b>
         </NavLink>
         <nav className="top-navigation">
           {links.map(([to, label]) => (
@@ -63,18 +63,31 @@ export default function AppLayout({ children, toast, modal, portfolio }) {
       </header>
       <div className="topbar">
         <div className="crumb">
-          GPW Simulator <ChevronRight size={13} />
+          Crypto Simulator <ChevronRight size={13} />
           <b>{current}</b>
         </div>
-        <div className="market-open">
+        <div
+          className={
+            "market-open " +
+            (game?.is_active
+              ? "is-active"
+              : configured
+                ? "is-paused"
+                : "is-demo")
+          }
+        >
           <i />
-          Rynek symulacyjny
+          {configured
+            ? game?.is_active
+              ? "Symulacja aktywna"
+              : "Symulacja wstrzymana"
+            : "Podgląd demonstracyjny"}
         </div>
       </div>
       <main className="content">
         {children || <Outlet />}
         <footer>
-          <span>GPW Simulator · Dane demonstracyjne</span>
+          <span>Crypto Simulator · Dane demonstracyjne</span>
           <span>Notowania syntetyczne</span>
         </footer>
       </main>

@@ -1,3 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-export default defineConfig({ plugins:[react()], base:process.env.GITHUB_ACTIONS?'/gpw-simulator/':'/' })
+
+const [repositoryOwner, repositoryName] = (process.env.GITHUB_REPOSITORY || '').split('/')
+const isUserOrOrganizationSite = repositoryName === `${repositoryOwner}.github.io`
+const base = process.env.GITHUB_ACTIONS && repositoryName && !isUserOrOrganizationSite
+  ? `/${repositoryName}/`
+  : '/'
+
+export default defineConfig({
+  plugins: [react()],
+  base,
+})
